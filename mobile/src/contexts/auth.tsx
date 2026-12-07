@@ -100,21 +100,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (stored.identity?.id) {
         const cached = await offline.activate(stored.identity.id, queryClient);
         if (generation.current !== current) return;
-        if (cached) { remember(cached); setReady(true); }
+        remember(cached || { ...stored.identity, season_start_day: "09-01", available_seasons: [] });
+        return;
       }
       const account = await shred.account();
       if (generation.current === current) {
-        if (!stored.identity?.id) await offline.activate(account.id, queryClient);
+        await offline.activate(account.id, queryClient);
         if (generation.current !== current) return;
         const local = await offline.rememberAccount(account);
-        if (generation.current === current) remember(local || account);
+        if (generation.current === current) {
+          remember(local || account);
+          const identified = { ...stored, identity: identityOf(account) };
+          rememberSession(identified);
+          await saveCredential(current, identified);
+        }
       }
     } catch (cause) {
       if (generation.current !== current) return;
       if (cause instanceof ApiError && cause.status === 401) await clear(true, undefined, current, cause.code === "email_confirmation_required");
       else if (!userRef.current) setError("Could not reach Shred.Day. Check your connection and try again.");
     } finally { if (current === generation.current) setReady(true); }
-  }, [clear, remember, rememberSession, queryClient]);
+  }, [clear, remember, rememberSession, queryClient, saveCredential]);
   useEffect(() => {
     api.onUnauthorized = code => {
       const clearedGeneration = generation.current + 1;

@@ -4,7 +4,7 @@ class Days::FindSharedDayService
   end
 
   def find_shared_day
-    day = Day.includes(:resort, :skis, :tags, :user, photos: { image_attachment: :blob })
+    day = Day.includes(:resort, :skis, :tags, :user, photos: { image_attachment: :blob, prepared_preview_attachment: :blob, prepared_full_attachment: :blob })
              .where.not(shared_at: nil)
              .find_by(id: normalized_day_id)
 

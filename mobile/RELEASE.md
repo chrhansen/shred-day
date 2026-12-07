@@ -112,3 +112,9 @@ The public privacy/support copy lives in `server/app/views/legal_pages/`. Review
 - Capture real, populated iPhone screenshots at App Store Connect's required dimensions. Login, day details, calendar and stats are useful coverage. Simulator placeholders or unverified screens are not release screenshots.
 
 Start with internal TestFlight testers; resolve crashes and critical flow failures before inviting external testers. Public release follows beta feedback and the owner's final store/privacy review.
+
+## Cached startup and on-device day photos
+
+Deploy the mobile photo reservation and completion endpoints before distributing this native build. No database migration is required. Existing web and mobile uploads continue to use their existing endpoint.
+
+Test a cold launch after downloading several seasons. Hold the server response and confirm that Days, a previously unopened season, day details and downloaded photos are usable. Save a day with camera and library photos, lock the phone, then relaunch. Check that the server records the day before receiving the original and the two prepared JPEGs, and that retries reuse the same day and photos.

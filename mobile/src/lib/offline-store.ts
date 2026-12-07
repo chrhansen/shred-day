@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 import type { Day, DayInput } from "./types";
 
-export type LocalPhoto = { id: string; uri: string };
+export type LocalPhoto = { id: string; uri: string; filename?: string | null };
 export type Change = {
   operationId: string; localId: string; kind: "save" | "delete";
   body: DayInput; photos: LocalPhoto[]; error?: string; errorCode?: string;
@@ -54,6 +54,14 @@ export class OfflineStore {
       "SELECT key, value FROM local_values WHERE owner = ? AND key LIKE ?", owner, prefix + "%");
     return rows.map((row) => ({ key: row.key, value: JSON.parse(row.value) }));
   }
+  async dayRow(owner: string, id: string) {
+    const key = "day:" + id;
+    const day = await this.get<Day>(owner, key);
+    if (day) return { key, value: day };
+    const row = await this.db.getFirstAsync<{ key: string; value: string }>(
+      "SELECT key, value FROM local_values WHERE owner = ? AND key LIKE 'day:%' AND json_extract(value, '$.id') = ? LIMIT 1", owner, id);
+    return row ? { key: row.key, value: JSON.parse(row.value) as Day } : undefined;
+  }
   async changes(owner: string): Promise<Change[]> {
     const rows = await this.db.getAllAsync<{ value: string }>(
       "SELECT value FROM pending_changes WHERE owner = ? ORDER BY sequence", owner);
@@ -70,7 +78,7 @@ export class OfflineStore {
         await tx.runAsync("DELETE FROM pending_changes WHERE owner = ? AND local_id = ?", owner, change.localId);
         await tx.runAsync("DELETE FROM local_values WHERE owner = ? AND key = ?", owner, "conflict:" + change.localId);
         for (const pending of previous) {
-          await tx.runAsync("DELETE FROM local_values WHERE owner = ? AND key = ?", owner, "request:" + pending.operationId);
+          await tx.runAsync("DELETE FROM local_values WHERE owner = ? AND key IN (?, ?)", owner, "request:" + pending.operationId, "accepted:" + pending.operationId);
         }
       } else if (rejected) {
         saved = { ...day, sync_state: "failed", sync_error: rejected.error };
@@ -107,25 +115,39 @@ export class OfflineStore {
         await tx.runAsync("DELETE FROM local_values WHERE owner = ? AND key = ?", owner, "day:" + change.localId);
       }
       await tx.runAsync("DELETE FROM local_values WHERE owner = ? AND key = ?", owner, "request:" + change.operationId);
+      await tx.runAsync("DELETE FROM local_values WHERE owner = ? AND key = ?", owner, "accepted:" + change.operationId);
       await store.changed(owner);
     });
   }
+  async acceptDay(owner: string, change: Change, day: Day, allowed: () => boolean) {
+    await this.transaction(async tx => {
+      if (!allowed()) return;
+      const store = new OfflineStore(tx, true);
+      await store.put(owner, "accepted:" + change.operationId, day);
+      await store.put(owner, "server:" + change.localId, { id: day.id, version: day.updated_at });
+    });
+  }
   async snapshot(owner: string, days: Day[], start: string, end: string, expectedRevision?: number, allowed = () => true) {
+    let applied = false;
     await this.transaction(async (tx) => {
       if (!allowed()) return;
       const store = new OfflineStore(tx, true);
       if (expectedRevision !== undefined && await store.revision(owner) !== expectedRevision) return;
       const pending = new Set((await store.changes(owner)).map((change) => change.localId));
       const existing = await store.values<Day>(owner, "day:");
+      const mappings = new Map((await store.values<ServerDay>(owner, "server:")).map(row => [row.key.slice(7), row.value.id]));
+      const incoming = new Map(days.map(day => [day.id, day]));
       const serverIds = new Set(days.map((day) => day.id));
       for (const row of existing) {
         const localId = row.key.slice(4);
-        const server = await store.get<ServerDay>(owner, "server:" + localId);
-        if (pending.has(localId)) { serverIds.delete(server?.id || localId); continue; }
-        const fresh = days.find((day) => day.id === (server?.id || localId));
+        const serverId = mappings.get(localId) || localId;
+        if (pending.has(localId)) { serverIds.delete(serverId); continue; }
+        const fresh = incoming.get(serverId);
         if (fresh) {
-          await store.put(owner, row.key, fresh);
-          await store.put(owner, "server:" + localId, { id: fresh.id, version: fresh.updated_at });
+          if (JSON.stringify(row.value) !== JSON.stringify(fresh)) {
+            await store.put(owner, row.key, fresh);
+            await store.put(owner, "server:" + localId, { id: fresh.id, version: fresh.updated_at });
+          }
           serverIds.delete(fresh.id);
         } else if (row.value.date >= start && row.value.date <= end) {
           await tx.runAsync("DELETE FROM local_values WHERE owner = ? AND key = ?", owner, row.key);
@@ -137,12 +159,17 @@ export class OfflineStore {
       }
       await store.put(owner, "season:" + start + ":" + end, true);
       await store.changed(owner);
+      applied = true;
     });
+    return applied;
   }
   async resolve(owner: string, localId: string, server: Day | undefined, replacement?: Change, allowed = () => true, forgetServer = false) {
     await this.transaction(async (tx) => {
       if (!allowed()) return;
       const store = new OfflineStore(tx, true);
+      for (const change of (await store.changes(owner)).filter(row => row.localId === localId)) {
+        await tx.runAsync("DELETE FROM local_values WHERE owner = ? AND key IN (?, ?)", owner, "request:" + change.operationId, "accepted:" + change.operationId);
+      }
       await tx.runAsync("DELETE FROM pending_changes WHERE owner = ? AND local_id = ?", owner, localId);
       await tx.runAsync("DELETE FROM local_values WHERE owner = ? AND key = ?", owner, "conflict:" + localId);
       if (server) await store.put(owner, "server:" + localId, { id: server.id, version: server.updated_at });

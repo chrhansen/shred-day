@@ -1,20 +1,19 @@
 import { openDatabaseAsync } from "expo-sqlite";
 import { randomUUID } from "expo-crypto";
-import { File } from "expo-file-system";
+import { finishDayPhotos, serverPhotoIds, transferTime } from "./photo-transfers";
 import type { QueryClient } from "@tanstack/react-query";
 import { ApiClient, ApiError, api } from "./api";
 import type { Account, Day, DayEntry, DayInput, Photo, Resort, Tag } from "./types";
-import { dateString } from "./dates";
-import { seasonDateRange } from "./seasons";
+import { entry, publishJournal, rangeFor } from "./journal-cache";
 import { OfflineStore, type Change, type ServerDay } from "./offline-store";
-import { isLocalPhoto, purgeLocalPhotos, relativePhotoUri, resolvePhotoUri } from "./offline-photos";
+import { downloadJournalPhoto, isLocalPhoto, purgeLocalPhotos, relativePhotoUri, resolvePhotoUri } from "./offline-photos";
 import { seasonForDate } from "./day-form";
 
 let database: Promise<OfflineStore> | undefined;
 export const localStore = () => database ||= openDatabaseAsync("shredday-journal.db").then(async (db) => {
   const store = new OfflineStore(db); await store.initialize(); return store;
 });
-type Active = { owner: string; token: string; client: QueryClient };
+type Active = { owner: string; token: string; client: QueryClient; checked: Map<number, number>; downloading?: Promise<void> };
 let active: Active | undefined;
 let online = true;
 let running: Promise<void> | undefined;
@@ -22,12 +21,6 @@ let wake: (() => void) | undefined;
 const listeners = new Set<() => void>();
 let summary = { pending: 0, failed: 0, syncing: false, offline: false };
 const emit = () => { listeners.forEach((listener) => listener()); };
-const rangeFor = (season: number, account?: Account) => {
-  const range = seasonDateRange(season, account?.season_start_day || "09-01");
-  return { start: dateString(range.start), end: dateString(range.end) };
-};
-const entry = (day: Day): DayEntry => ({ ...day, resort_name: day.resort.name,
-  ski_names: day.skis.map((ski) => ski.name), tag_names: day.tags.map((tag) => tag.name) });
 const stillActive = (context: Active) => active === context && api.token === context.token;
 async function accountWithLocalSeasons(account: Account, previousStart?: string): Promise<Account> {
   const store = await localStore();
@@ -46,67 +39,40 @@ async function displayDay(owner: string, day: Day): Promise<Day> {
   }));
   return { ...day, photos };
 }
-async function localDays(context: Active, season: number) {
-  const store = await localStore();
-  const account = await store.get<Account>(context.owner, "account");
-  const { start, end } = rangeFor(season, account);
-  const deleted = new Set((await store.changes(context.owner)).filter((change) => change.kind === "delete" && !change.error).map((change) => change.localId));
-  const days = (await store.values<Day>(context.owner, "day:"))
-    .filter((row) => !deleted.has(row.key.slice(4)) && row.value.date >= start && row.value.date <= end).map((row) => row.value);
-  const sorted = days.sort((a, b) => a.date.localeCompare(b.date) || (a.created_at || "").localeCompare(b.created_at || "") || a.id.localeCompare(b.id));
-  return Promise.all(sorted.map(async (day, index) => entry({ ...await displayDay(context.owner, day), day_number: index + 1 }))).then((days) => days.reverse());
-}
 async function publish(context: Active) {
-  const store = await localStore();
-  const revision = await store.revision(context.owner);
-  const changes = await store.changes(context.owner);
-  const rows = await store.values<Day>(context.owner, "day:");
-  if (!stillActive(context)) return;
-  const updates: { key: (string | number)[]; value: unknown }[] = [];
-  for (const row of rows) {
-    const day = await displayDay(context.owner, row.value);
-    updates.push({ key: ["day", row.key.slice(4), context.owner], value: day }, { key: ["day", day.id, context.owner], value: day });
-  }
-  const queries = context.client.getQueryCache().findAll({ queryKey: ["days"] });
-  const seasons = new Set([0, ...queries.filter((query) => query.queryKey[2] === context.owner).map((query) => Number(query.queryKey[1]))]);
-  for (const season of seasons) {
-    const days = await localDays(context, season);
-    const account = await store.get<Account>(context.owner, "account");
-    const { start, end } = rangeFor(season, account);
-    const loaded = await store.get(context.owner, "season:" + start + ":" + end);
-    if (loaded || days.length || queries.some((query) => query.queryKey[1] === season && query.queryKey[2] === context.owner)) {
-      updates.push({ key: ["days", season, context.owner], value: days });
-    }
-  }
-  if (stillActive(context)) {
-    if (await store.revision(context.owner) !== revision) return publish(context);
-    for (const update of updates) context.client.setQueryData(update.key, update.value);
-    summary = { ...summary, pending: changes.length, failed: new Set(changes.filter((change) => change.error).map((change) => change.localId)).size };
-    emit();
+  const snapshot = await publishJournal(await localStore(), context.owner, context.client, () => stillActive(context));
+  if (snapshot && stillActive(context)) {
+    summary = { ...summary, pending: snapshot.pending, failed: snapshot.failed }; emit();
+    return snapshot.account;
   }
 }
 export const offline = {
+  isActiveOwner: (owner: string) => active?.owner === owner && stillActive(active),
+  needsSeasonRefresh(season: number) {
+    const checked = active?.checked.get(season) || 0;
+    return Date.now() - checked >= (season === 0 ? 60_000 : 15 * 60_000);
+  },
   subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
   status: () => summary,
   setWake(callback?: () => void) { wake = callback; },
   setOnline(value: boolean) { online = value; summary = { ...summary, offline: !value }; emit(); if (value) wake?.(); },
   detach() { active = undefined; summary = { pending: 0, failed: 0, syncing: false, offline: !online }; emit(); },
   async activate(owner: string, client: QueryClient) {
-    const context = { owner, token: api.token!, client };
+    const context: Active = { owner, token: api.token!, client, checked: new Map() };
     active = context;
     const store = await localStore();
-    const saved = await store.get<Account>(owner, "account");
-    const account = saved ? await accountWithLocalSeasons(saved, await store.get<string>(owner, "account-season")) : undefined;
-    for (const key of ["skis", "tags", "recent-resorts"]) {
-      const value = await store.get(owner, key);
-      if (stillActive(context) && value) client.setQueryData([key, owner], value, { updatedAt: 0 });
+    const [account, stats, choices] = await Promise.all([
+      publish(context), store.values(owner, "stats:"),
+      Promise.all(["skis", "tags", "recent-resorts"].map(async key => ({ key, value: await store.get(owner, key) }))),
+    ]);
+    if (!stillActive(context)) return;
+    for (const { key, value } of choices) if (value) client.setQueryData([key, owner], value, { updatedAt: 0 });
+    for (const { key, value } of stats) {
+      const start = key.split(":")[1];
+      if (start.slice(5) === (account?.season_start_day || "09-01")) {
+        client.setQueryData(["stats", seasonForDate(start, account?.season_start_day || "09-01"), owner], value, { updatedAt: 0 });
+      }
     }
-    for (const season of new Set([0, ...(account?.available_seasons || [])])) {
-      const { start, end } = rangeFor(season, account);
-      const stats = await store.get(owner, "stats:" + start + ":" + end);
-      if (stillActive(context) && stats) client.setQueryData(["stats", season, owner], stats, { updatedAt: 0 });
-    }
-    await publish(context);
     return stillActive(context) ? account : undefined;
   },
   async rememberAccount(account: Account) {
@@ -167,22 +133,22 @@ export const offline = {
         if (!stillActive(context)) throw new Error("Your sign-in changed.");
         const account = await store.get<Account>(context.owner, "account");
         const { start, end } = rangeFor(season, account);
-        await store.snapshot(context.owner, days, start, end, revision, () => stillActive(context));
+        if (await store.snapshot(context.owner, days, start, end, revision, () => stillActive(context))) context.checked.set(season, Date.now());
         await publish(context);
       } catch (error) {
         const account = await store.get<Account>(context.owner, "account");
         const { start, end } = rangeFor(season, account);
         if (!stillActive(context) || error instanceof ApiError && error.status === 401 ||
-          !await store.get(context.owner, "season:" + start + ":" + end) && !(await localDays(context, season)).length) throw error;
+          !await store.get(context.owner, "season:" + start + ":" + end) && !context.client.getQueryData<DayEntry[]>(["days", season, context.owner])?.length) throw error;
       }
     }
-    return localDays(context, season);
+    return context.client.getQueryData<DayEntry[]>(["days", season, context.owner]) || [];
   },
   async day(id: string, fetch: (id: string) => Promise<Day>) {
     const context = active;
     if (!context) return fetch(id);
     const store = await localStore();
-    const row = (await store.values<Day>(context.owner, "day:")).find((row) => row.key === "day:" + id || row.value.id === id);
+    const row = await store.dayRow(context.owner, id);
     if (row?.value.sync_state || !online && row) return displayDay(context.owner, row.value);
     if (!online) throw new Error("Open this day while connected to save it on this device.");
     const localId = row?.key.slice(4) || id;
@@ -201,8 +167,7 @@ export const offline = {
     const context = active;
     if (!context) throw new Error("Your local journal is not ready. Please reopen Shred.Day.");
     const store = await localStore();
-    const rows = await store.values<Day>(context.owner, "day:");
-    const row = id ? rows.find((row) => row.key === "day:" + id || row.value.id === id) : undefined;
+    const row = id ? await store.dayRow(context.owner, id) : undefined;
     if (id && !row) throw new Error("Open this day while connected before editing it offline.");
     const localId = row?.key.slice(4) || "local_" + randomUUID();
     const resort = details?.resort || row?.value.resort;
@@ -212,7 +177,7 @@ export const offline = {
       photos: details?.photos || row?.value.photos.filter((photo) => body.photo_ids.includes(photo.id)) || [],
       shared_at: row?.value.shared_at || null, day_number: row?.value.day_number || 0, sync_state: "pending", sync_error: undefined };
     const change: Change = { operationId: randomUUID(), localId, kind: "save", body,
-      photos: day.photos.filter((photo) => isLocalPhoto(photo.id) && photo.full_url).map((photo) => ({ id: photo.id, uri: relativePhotoUri(photo.full_url!) })) };
+      photos: day.photos.filter((photo) => isLocalPhoto(photo.id) && photo.full_url).map((photo) => ({ id: photo.id, uri: relativePhotoUri(photo.full_url!), filename: photo.filename })) };
     if (!stillActive(context)) throw new Error("Your sign-in changed.");
     const saved = await store.enqueue(context.owner, day, change, () => stillActive(context));
     try {
@@ -223,6 +188,7 @@ export const offline = {
       }
       await publish(context);
     } catch { /* The durable day and outbox already committed; refresh can recover. */ }
+    if (wake && online) void offline.sync().catch(() => {});
     wake?.();
     return saved;
   },
@@ -230,7 +196,7 @@ export const offline = {
     const context = active;
     if (!context) throw new Error("Your local journal is not ready.");
     const store = await localStore();
-    const row = (await store.values<Day>(context.owner, "day:")).find((row) => row.key === "day:" + id || row.value.id === id);
+    const row = await store.dayRow(context.owner, id);
     if (!row) throw new Error("Open this day before deleting it offline.");
     await store.enqueue(context.owner, { ...row.value, sync_state: "pending" }, { operationId: randomUUID(), localId: row.key.slice(4), kind: "delete",
       body: { date: row.value.date, resort_id: row.value.resort.id, ski_ids: [], tag_ids: [], photo_ids: [], notes: row.value.notes }, photos: [] }, () => stillActive(context));
@@ -239,8 +205,7 @@ export const offline = {
   async resolve(id: string, keepLocal: boolean) {
     const context = active; if (!context) return;
     const store = await localStore();
-    const rows = await store.values<Day>(context.owner, "day:");
-    const localId = rows.find((row) => row.key === "day:" + id || row.value.id === id)?.key.slice(4) || id;
+    const localId = (await store.dayRow(context.owner, id))?.key.slice(4) || id;
     const changes = (await store.changes(context.owner)).filter((change) => change.localId === localId);
     const latest = changes.at(-1); if (!latest) return;
     let conflict = await store.get<Day>(context.owner, "conflict:" + localId);
@@ -256,6 +221,12 @@ export const offline = {
     await publish(context); wake?.();
   },
   async purge(owner: string) { if (active?.owner === owner) offline.detach(); await (await localStore()).purge(owner); purgeLocalPhotos(owner); },
+  cachePhotos(owner: string) {
+    const context = active;
+    if (!context || context.owner !== owner || !online) return;
+    context.downloading ||= cacheDayImages(context).finally(() => { context.downloading = undefined; });
+    return context.downloading;
+  },
   sync() {
     if (running) return running;
     const context = active;
@@ -265,33 +236,49 @@ export const offline = {
   },
 };
 
+async function cacheDayImages(context: Active) {
+  const store = await localStore();
+  const [images, rows] = await Promise.all([store.values(context.owner, "image:"), store.values<Day>(context.owner, "day:")]);
+  const known = new Set(images.map(row => row.key.slice(6)));
+  const allowed = () => online && stillActive(context);
+  let downloaded = 0;
+  for (const { value } of rows.sort((a, b) => b.value.date.localeCompare(a.value.date))) {
+    for (const photo of value.photos) {
+      if (!allowed()) return;
+      if (known.has(photo.id) || isLocalPhoto(photo.id)) continue;
+      const uri = await downloadJournalPhoto(context.owner, photo, allowed).catch(() => undefined);
+      if (uri && allowed()) {
+        await store.guardedPut(context.owner, "image:" + photo.id, uri, allowed);
+        known.add(photo.id);
+        if (++downloaded % 20 === 0) await publish(context);
+      }
+    }
+  }
+  if (downloaded % 20 && allowed()) await publish(context);
+}
+
 async function syncChanges(context: Active) {
   summary = { ...summary, syncing: true }; emit();
   const store = await localStore();
   const client = new ApiClient(api.baseUrl); client.token = context.token;
   client.onUnauthorized = (code) => { if (stillActive(context)) api.onUnauthorized?.(code); };
+  const changes = await store.changes(context.owner);
+  if (!changes.length || !stillActive(context)) return;
+  await transferTime.begin();
+  try { await sendChanges(context, store, client, changes); }
+  finally { await transferTime.end(); }
+}
+
+async function sendChanges(context: Active, store: OfflineStore, client: ApiClient, changes: Change[]) {
+  const transfer = { owner: context.owner, store, client, active: () => stillActive(context) };
   const blocked = new Set<string>();
-  for (const change of await store.changes(context.owner)) {
+  for (const change of changes) {
     if (!stillActive(context) || !online) break;
     if (change.error || blocked.has(change.localId)) { blocked.add(change.localId); continue; }
     try {
       let request = await store.get<Record<string, unknown>>(context.owner, "request:" + change.operationId);
       if (!request) {
-        const photoIds: string[] = [];
-        for (const id of change.body.photo_ids) {
-          if (!isLocalPhoto(id)) { photoIds.push(id); continue; }
-          const local = change.photos.find((photo) => photo.id === id);
-          let photo = await store.get<Photo>(context.owner, "photo:" + id);
-          if (!photo) {
-            if (!local) throw new ApiError("A local photo is missing. Edit this day to remove it.", 422);
-            const form = new FormData(); form.append("file", new File(resolvePhotoUri(local.uri))); form.append("upload_id", id);
-            photo = await client.request<Photo>("/api/v1/photos", { method: "POST", body: form });
-            if (!stillActive(context)) return;
-            await store.guardedPut(context.owner, "photo:" + id, photo, () => stillActive(context));
-          }
-          if (local) await store.guardedPut(context.owner, "image:" + photo.id, relativePhotoUri(local.uri), () => stillActive(context));
-          photoIds.push(photo.id);
-        }
+        const photoIds = await serverPhotoIds(change, transfer);
         const server = await store.get<ServerDay>(context.owner, "server:" + change.localId);
         if (change.kind === "delete" && !server) {
           await store.acknowledge(context.owner, change, null, () => stillActive(context)); await publish(context); continue;
@@ -301,8 +288,16 @@ async function syncChanges(context: Active) {
         await store.guardedPut(context.owner, "request:" + change.operationId, request, () => stillActive(context));
       }
       if (!stillActive(context)) break;
-      const result = await client.request<{ day: Day | null }>("/api/v1/mobile/day_changes", { method: "POST", body: request });
-      await store.acknowledge(context.owner, change, result.day, () => stillActive(context));
+      let day: Day | null | undefined = await store.get<Day>(context.owner, "accepted:" + change.operationId);
+      if (!day) {
+        const result = await client.request<{ day: Day | null }>("/api/v1/mobile/day_changes", { method: "POST", body: request });
+        day = result.day;
+        if (day && change.photos.length) await store.acceptDay(context.owner, change, day, transfer.active);
+      }
+      if (day && change.photos.length) {
+        day = await finishDayPhotos(day, change, transfer);
+      }
+      await store.acknowledge(context.owner, change, day, transfer.active);
     } catch (error) {
       if (!stillActive(context)) return;
       if (error instanceof ApiError && [404, 409, 422].includes(error.status)) {

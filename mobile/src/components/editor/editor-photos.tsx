@@ -6,7 +6,7 @@ import { colors } from "../../theme";
 import { Button, Icon, Text } from "../ui";
 
 export function EditorPhotos({ state, disabled = false }: { state: ReturnType<typeof useDayPhotos>; disabled?: boolean }) {
-  const uploading = state.photos.filter((photo) => photo.status === "uploading").length;
+  const uploading = state.photos.filter((photo) => photo.status === "staging").length;
   const failed = state.photos.filter((photo) => photo.status === "failed").length;
   const selectSource = () => {
     if (disabled || state.picking) return;
@@ -31,7 +31,7 @@ export function EditorPhotos({ state, disabled = false }: { state: ReturnType<ty
         onRemove={() => state.remove(photo)} onRetry={() => void state.retry(photo)} />)}
     </ScrollView>
     {Boolean(uploading) && <PhotoNotice>Saving photos on your device…</PhotoNotice>}
-    {Boolean(failed) && <PhotoNotice error>Some photos could not be saved on this device. Retry or remove them to save.</PhotoNotice>}
+    {Boolean(failed) && <PhotoNotice error>Some photos could not be saved on this device. Retry them or save the day without them.</PhotoNotice>}
     {Boolean(state.error) && <View style={[photoStyles.notice, photoStyles.errorNotice]}>
       <Text variant="headline" style={{ color: colors.errorText }}>{access ? `${access === "camera" ? "Camera" : "Photo"} access is off` : "Couldn't add photos"}</Text>
       <Text variant="footnote" style={{ color: colors.errorText }}>{access
@@ -50,7 +50,7 @@ function PhotoTile({ photo, index, disabled, onRemove, onRetry }: {
     {photo.uri && !unavailable ? <Image source={photo.uri} contentFit="cover" style={StyleSheet.absoluteFill}
       accessibilityLabel={`Selected photo ${index + 1}`} onError={() => setUnavailable(true)} />
       : <Icon name="image-off" color={colors.textSecondary} size={24} />}
-    {photo.status === "uploading" && <View style={[StyleSheet.absoluteFill, photoStyles.overlay, { backgroundColor: colors.uploadOverlay }]}>
+    {photo.status === "staging" && <View style={[StyleSheet.absoluteFill, photoStyles.overlay, { backgroundColor: colors.uploadOverlay }]}>
       <ActivityIndicator color={colors.indigo} accessibilityLabel="Saving photo" /><Text variant="small">Saving</Text>
     </View>}
     {photo.status === "failed" && <View style={[StyleSheet.absoluteFill, photoStyles.overlay, { backgroundColor: colors.failedOverlay }]}>

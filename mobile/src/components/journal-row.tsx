@@ -2,12 +2,14 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
 import type { DayEntry } from "../lib/types";
 import { relativeDay } from "../lib/journal";
+import { useJournalLayout } from "../contexts/sync";
 import { colors, Icon, Text } from "./ui";
 
 export function JournalRow({ day, calendar = false, onPress, onLongPress }: {
   day: DayEntry; calendar?: boolean; onPress: () => void; onLongPress: () => void;
 }) {
   const { fontScale } = useWindowDimensions();
+  const { laidOut } = useJournalLayout();
   const stacked = fontScale >= 1.6;
   const size = calendar ? 72 : 84;
   const photo = day.photos?.[0];
@@ -22,7 +24,7 @@ export function JournalRow({ day, calendar = false, onPress, onLongPress }: {
     onPress={onPress} onLongPress={onLongPress} delayLongPress={450}
     style={({ pressed }) => [styles.row, stacked && styles.stacked, { opacity: pressed ? 0.65 : 1 }]}>
     <View style={[styles.thumbnail, { width: size, height: size }]}>
-      {uri ? <Image source={uri} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+      {uri && (laidOut || uri.startsWith("file:")) ? <Image source={uri} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
         : <Icon name="mountain" size={26} color={colors.textMuted} />}
       {photoCount > 1 && <View style={styles.badge}>
         <Icon name="camera" size={12} color={colors.canvas} />

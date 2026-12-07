@@ -9,8 +9,14 @@ jest.mock("expo-sqlite", () => {
   return { openDatabaseAsync: jest.fn(async () => db) };
 });
 jest.mock("expo-crypto", () => ({ randomUUID: () => jest.requireActual("node:crypto").randomUUID() }));
-jest.mock("expo-file-system", () => ({ File: jest.fn().mockImplementation(() => new Blob(["photo"])),
-  Directory: jest.fn(), Paths: { document: "file:///documents/" } }));
+const mockPrepare = jest.fn(async () => ({ full: "file:///cache/full.jpg", preview: "file:///cache/preview.jpg" }));
+jest.mock("expo", () => ({ ...jest.requireActual("expo"), requireNativeModule: (name: string) => name === "DayPhotos"
+  ? { prepare: mockPrepare, beginTransferTime: async () => {}, endTransferTime: async () => {} } : jest.requireActual("expo").requireNativeModule(name) }));
+jest.mock("expo-file-system", () => ({
+  File: jest.fn().mockImplementation((...paths) => ({ uri: paths.join("/"), name: "photo.heic", type: "image/heic", exists: true, bytes: jest.fn() })),
+  Directory: jest.fn().mockImplementation(() => ({ uri: "file:///cache/photos", create: jest.fn(), delete: jest.fn() })),
+  Paths: { document: "file:///documents/", cache: "file:///cache/" },
+}));
 
 const account: Account = { id: "usr_1", email: "skier@example.com", username: null, avatar_url: null, season_start_day: "09-01", available_seasons: [0] };
 const day: Day = { id: "day_server", date: "2026-10-25", notes: "Powder", updated_at: "2026-10-25T10:00:00.000001Z",
@@ -55,18 +61,34 @@ test("a lost response retries exactly the same operation after restarting", asyn
   expect(client.getQueryData(["days", 0, account.id])).toEqual([expect.objectContaining({ id: day.id })]);
   expect((client.getQueryData<Day[]>(["days", 0, account.id]))?.[0].sync_state).toBeUndefined();
 });
-test("uploads selected photos once before saving, and reuses the upload after a failed day request", async () => {
-  const photo = { id: "local_photo_a-very-long-random-id", full_url: "file:///documents/photo.heic", preview_url: "file:///documents/photo.heic", filename: "photo.heic" };
-  await offline.save({ ...body, photo_ids: [photo.id] }, undefined, { resort: day.resort, skis: [], tags: [], photos: [photo] });
-  fetchMock.mockResolvedValueOnce(response({ ...photo, id: "pho_server" })).mockRejectedValueOnce(new Error("Offline"));
+test("saves the server day before preparing photos and resumes a lost upload acknowledgement after restart", async () => {
+  const local = { id: "local_photo_a-very-long-random-id", full_url: "file:///documents/photo.heic", preview_url: "file:///documents/photo.heic", filename: "ski.heic" };
+  const remote = { id: "pho_server", full_url: null, preview_url: null, filename: null };
+  const saved = await offline.save({ ...body, photo_ids: [local.id] }, undefined, { resort: day.resort, skis: [], tags: [], photos: [local] });
+  const append = jest.spyOn(FormData.prototype, "append");
+  mockPrepare.mockClear();
+  fetchMock.mockResolvedValueOnce(response([{ upload_id: local.id, id: remote.id }]))
+    .mockImplementationOnce(async () => {
+      expect(mockPrepare).not.toHaveBeenCalled();
+      return response({ day: { ...day, photos: [remote] } });
+    }).mockRejectedValueOnce(new Error("Connection lost after upload"));
   await expect(offline.sync()).rejects.toThrow();
-  expect(fetchMock.mock.calls[0][1].body.get("upload_id")).toBe(photo.id);
-  fetchMock.mockResolvedValueOnce(response({ day: { ...day, photos: [{ ...photo, id: "pho_server" }] } }));
+  expect(fetchMock.mock.calls[0][0]).toContain("/mobile/photo_uploads");
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body).day.photo_ids).toEqual([remote.id]);
+  expect(fetchMock.mock.calls[2][1].method).toBe("PUT");
+  for (const part of ["original", "preview", "full"]) {
+    expect(append).toHaveBeenCalledWith(part, expect.objectContaining({ bytes: expect.any(Function) }));
+  }
+  expect(append).toHaveBeenCalledWith("original_filename", "ski.heic");
+  offline.detach(); client.clear(); await offline.activate(account.id, client);
+  expect(client.getQueryData(["day", saved.id, account.id])).toMatchObject({ sync_state: "pending", photos: [local] });
+  fetchMock.mockResolvedValueOnce(response({ ...remote, full_url: "https://example.test/full.jpg" }));
   await offline.sync();
-  expect(fetchMock).toHaveBeenCalledTimes(3);
-  expect(JSON.parse(fetchMock.mock.calls[2][1].body).day.photo_ids).toEqual(["pho_server"]);
+  expect(fetchMock.mock.calls[3][0]).toBe(fetchMock.mock.calls[2][0]);
+  expect(fetchMock).toHaveBeenCalledTimes(4);
+  expect(await (await localStore()).changes(account.id)).toEqual([]);
   offline.setOnline(false);
-  expect(await offline.day(day.id, async () => day)).toMatchObject({ photos: [expect.objectContaining({ full_url: photo.full_url })] });
+  expect(await offline.day(day.id, async () => day)).toMatchObject({ photos: [expect.objectContaining({ full_url: local.full_url })] });
 });
 test("a conflicting update keeps the local day and blocks later changes to that day", async () => {
   await offline.days(0, async () => [day]);

@@ -1,12 +1,14 @@
-import { act, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { AppState, Text } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as Network from "expo-network";
-import { SyncProvider } from "../contexts/sync";
+import { SyncProvider, useJournalLayout } from "../contexts/sync";
 import { api } from "../lib/api";
 import { localStore, offline } from "../lib/offline";
 import { shred } from "../services/shred";
-import type { Account } from "../lib/types";
+import { rangeFor } from "../lib/journal-cache";
+import * as photoFiles from "../lib/offline-photos";
+import type { Account, Day, DayEntry } from "../lib/types";
 
 jest.mock("expo-sqlite", () => {
   const { testDatabase } = jest.requireActual("./support/sqlite");
@@ -14,7 +16,7 @@ jest.mock("expo-sqlite", () => {
   return { openDatabaseAsync: jest.fn(async () => db) };
 });
 jest.mock("expo-crypto", () => ({ randomUUID: () => jest.requireActual("node:crypto").randomUUID() }));
-jest.mock("expo-file-system", () => ({ File: jest.fn(), Directory: jest.fn(), Paths: { document: "file:///documents/" } }));
+jest.mock("expo-file-system", () => ({ File: jest.fn().mockImplementation((_root, path) => ({ uri: "file:///documents/" + path })), Directory: jest.fn(), Paths: { document: "file:///documents/" } }));
 jest.mock("expo-network", () => ({
   getNetworkStateAsync: jest.fn(async () => ({ isConnected: true, isInternetReachable: true })),
   addNetworkStateListener: jest.fn(() => ({ remove: jest.fn() })),
@@ -31,7 +33,10 @@ let client: QueryClient;
 let fetchMock: jest.SpyInstance;
 let view: ReturnType<typeof render> | undefined;
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-const mount = () => view = render(<QueryClientProvider client={client}><SyncProvider><Text>Journal</Text></SyncProvider></QueryClientProvider>);
+function Journal() { return <Text testID="journal-layout" onLayout={useJournalLayout().onLayout}>Journal</Text>; }
+const mount = () => { view = render(<QueryClientProvider client={client}><SyncProvider><Journal /></SyncProvider></QueryClientProvider>);
+  fireEvent(view.getByTestId("journal-layout"), "layout"); return view;
+};
 
 beforeEach(async () => {
   jest.clearAllMocks(); AppState.currentState = "active";
@@ -41,7 +46,7 @@ beforeEach(async () => {
   await offline.activate(account.id, client); await offline.rememberAccount(account);
   fetchMock = jest.spyOn(global, "fetch").mockImplementation(async (input) => {
     const url = String(input);
-    const data = url.endsWith("/skis") ? skis : url.endsWith("/tags") ? tags : url.endsWith("/recent_resorts") ? resorts
+    const data = url.includes("/days?") ? [] : url.endsWith("/skis") ? skis : url.endsWith("/tags") ? tags : url.endsWith("/recent_resorts") ? resorts
       : url.includes("/stats?season=") ? { summary: { totalDays: url.endsWith("=-1") ? 80 : 9 } } : undefined;
     if (!data) throw new Error("Unexpected request: " + url);
     return { ok: true, status: 200, json: async () => data } as Response;
@@ -107,4 +112,29 @@ test("a cold launch exposes saved counts while connectivity and refresh requests
     view?.unmount(); view = undefined;
     await act(async () => { finishFetch(); });
   }
+});
+
+test("unopened seasons, day details and downloaded photos survive a cold restart without network", async () => {
+  const historical: Day = { id: "day_old", date: rangeFor(-1, account).start, resort: resorts[0], notes: "Last winter",
+    day_number: 1, shared_at: null, tags: [], skis: [], photos: [{ id: "pho_old", filename: "old.jpg",
+      full_url: "https://example.test/full.jpg", preview_url: "https://example.test/preview.jpg" }] };
+  const fetchOther = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (...args) => String(args[0]).endsWith("/days?details=true&season=-1")
+    ? { ok: true, json: async () => [historical] } : fetchOther(...args));
+  const file = "journal/" + account.id + "/downloads/pho_old.jpg";
+  const download = jest.spyOn(photoFiles, "downloadJournalPhoto").mockResolvedValue(file);
+  mount();
+  const store = await localStore();
+  await waitFor(async () => expect(await store.get(account.id, "image:pho_old")).toBe(file));
+  expect(download).toHaveBeenCalledWith(account.id, historical.photos[0], expect.any(Function));
+  view?.unmount(); view = undefined; client.clear(); offline.detach();
+  fetchMock.mockClear(); offline.setOnline(false); client = newClient();
+  const reads = jest.spyOn(store, "get");
+  await offline.activate(account.id, client);
+  const old = client.getQueryData<DayEntry[]>(["days", -1, account.id]);
+  expect(old?.[0]).toMatchObject({ notes: "Last winter", photos: [{ full_url: "file:///documents/" + file }] });
+  expect(client.getQueryData(["days", 0, account.id])).toEqual([]);
+  expect(reads.mock.calls.filter(([, key]) => key.startsWith("image:"))).toHaveLength(0);
+  expect(await shred.day(historical.id)).toMatchObject({ resort: resorts[0], notes: "Last winter" });
+  expect(fetchMock).not.toHaveBeenCalled();
 });

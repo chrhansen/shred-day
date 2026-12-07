@@ -9,7 +9,7 @@ import { shred } from "../services/shred";
 const mockCommit = jest.fn();
 const mockDispatch = jest.fn();
 const mockRefresh = jest.fn();
-const mockPhotoState = { photos: [], pending: false, picking: false, error: null,
+const mockPhotoState = { photos: [], attachmentsForSave: jest.fn(), picking: false, error: null,
   load: jest.fn(), commit: mockCommit, pick: jest.fn(), remove: jest.fn(), retry: jest.fn(), openSettings: jest.fn() };
 jest.mock("expo-router", () => ({ router: { replace: jest.fn(), dismissTo: jest.fn(), back: jest.fn(), canGoBack: () => true },
   Stack: { Screen: () => null }, useNavigation: () => ({ dispatch: mockDispatch }) }));
@@ -40,7 +40,7 @@ const resort = { id: "resort_1", name: "Sölden", country: "Austria", latitude: 
 beforeEach(() => {
   notifyManager.setNotifyFunction((callback) => { act(callback); });
   jest.clearAllMocks();
-  mockPhotoState.pending = false;
+  mockPhotoState.attachmentsForSave.mockResolvedValue({ photos: [], failed: false });
   (shred.skis as jest.Mock).mockResolvedValue([]);
   (shred.tags as jest.Mock).mockResolvedValue([]);
   (shred.recentResorts as jest.Mock).mockResolvedValue([resort]);
@@ -78,14 +78,20 @@ test("failed save retains edited fields and retries with the same selected date"
   expect(mockCommit).toHaveBeenCalledTimes(1);
   expect(view.client.getQueryData(["day", "day_saved", "user_demo"])).toEqual(expect.objectContaining({ id: "day_saved" }));
 });
-test("photos block save and notes are capped at500 characters", async () => {
-  mockPhotoState.pending = true;
+test("Save Day accepts the tap during local staging and preserves all selected photo IDs", async () => {
+  let finish!: (value: unknown) => void;
+  mockPhotoState.attachmentsForSave.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  (shred.saveDay as jest.Mock).mockResolvedValue({ id: "local_day", sync_state: "pending" });
   const view = editor();
   fireEvent.press(await view.findByLabelText("Sölden"));
   fireEvent.changeText(view.getByLabelText("Notes"), "a".repeat(501));
   expect(view.getByLabelText("Notes").props.value).toHaveLength(500);
   fireEvent.press(view.getByText("Save Day"));
-  expect(shred.saveDay).not.toHaveBeenCalled();
+  expect(mockPhotoState.attachmentsForSave).toHaveBeenCalledTimes(1);
+  const photo = { id: "local_photo_test", filename: "ski.heic", preview_url: "file:///ski.heic", full_url: "file:///ski.heic" };
+  await act(async () => { finish({ photos: [photo], failed: false }); });
+  expect(shred.saveDay).toHaveBeenCalledWith(expect.objectContaining({ photo_ids: [photo.id] }), undefined, expect.objectContaining({ photos: [photo] }));
+  expect(router.replace).toHaveBeenCalled();
 });
 test("dirty navigation requires explicit discard before dispatching the original action", async () => {
   const prompt = jest.spyOn(Alert, "alert").mockImplementation(() => {});

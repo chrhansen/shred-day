@@ -29,6 +29,7 @@ Rails.application.routes.draw do
 
       namespace :mobile do
         resources :day_changes, only: [:create]
+        resources :photo_uploads, only: [ :create, :update ], param: :upload_id
         resource :sessions, only: [:create, :destroy]
         resources :users, only: [:create]
         resources :challenges, only: [:create]
