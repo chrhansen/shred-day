@@ -1,8 +1,8 @@
-import { act, render } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { AppState, Text, type AppStateStatus } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as Network from "expo-network";
-import { SyncProvider } from "../contexts/sync";
+import { SyncProvider, useJournalLayout } from "../contexts/sync";
 import { offline } from "../lib/offline";
 import { cacheJournal } from "../services/shred";
 
@@ -28,7 +28,11 @@ beforeEach(() => {
   client = new QueryClient();
 });
 afterEach(() => { client.clear(); jest.useRealTimers(); jest.restoreAllMocks(); });
-const mount = () => render(<QueryClientProvider client={client}><SyncProvider><Text>Journal</Text></SyncProvider></QueryClientProvider>);
+function Journal() { return <Text testID="journal-layout" onLayout={useJournalLayout().onLayout}>Journal</Text>; }
+const mount = (layout = true) => { const view = render(<QueryClientProvider client={client}><SyncProvider><Journal /></SyncProvider></QueryClientProvider>);
+  if (layout) fireEvent(view.getByTestId("journal-layout"), "layout");
+  return view;
+};
 
 test("reconnection wakes the durable upload queue", async () => {
   const view = mount(); await act(async () => {});
@@ -60,4 +64,13 @@ test("a stale initial connectivity result cannot overwrite a newer reconnect eve
   await act(async () => { networkChanged({ isConnected: true }); });
   await act(async () => { finish({ isConnected: false, isInternetReachable: false }); });
   expect(offline.setOnline).toHaveBeenLastCalledWith(true);
+});
+
+test("launch waits for journal layout before contacting the server", async () => {
+  const view = mount(false);
+  await act(async () => {});
+  expect(cacheJournal).not.toHaveBeenCalled();
+  expect(mockRefresh).not.toHaveBeenCalled();
+  fireEvent(view.getByTestId("journal-layout"), "layout");
+  await waitFor(() => expect(cacheJournal).toHaveBeenCalled());
 });

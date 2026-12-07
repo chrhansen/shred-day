@@ -5,7 +5,7 @@ const config: ExpoConfig = {
   name: "Shred.Day",
   slug: "shred-day",
   owner: "shred-day",
-  version: "1.0.4",
+  version: "1.0.5",
   scheme: "shredday",
   orientation: "portrait",
   userInterfaceStyle: "light",

@@ -72,7 +72,7 @@ class SharedDaysController < ActionController::Base
     photos = @day.photos.select { |photo| photo.image.attached? }.first(4)
     return [default_image_url].compact if photos.empty?
 
-    photos.map { |photo| url_for(photo.image.variant(:full)) }
+    photos.map { |photo| url_for(photo.display_image(:full)) }
   end
 
   def default_image_url

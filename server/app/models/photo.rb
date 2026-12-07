@@ -1,8 +1,21 @@
 class Photo < ApplicationRecord
   has_one_attached :image do |blob|
     # Define a preview variant: resize to fit 200x200 and convert to JPEG
-    blob.variant :preview, resize_to_limit: [200, 200], format: :jpg, preprocessed: true
-    blob.variant :full, resize_to_limit: [800, 800], format: :jpg, preprocessed: true
+    blob.variant :preview, resize_to_limit: [ 200, 200 ], format: :jpg, preprocessed: :needs_server_variants?
+    blob.variant :full, resize_to_limit: [ 800, 800 ], format: :jpg, preprocessed: :needs_server_variants?
+  end
+  has_one_attached :prepared_preview
+  has_one_attached :prepared_full
+
+  def needs_server_variants?
+    !image.blob.metadata["device_prepared"]
+  end
+
+  def display_image(size)
+    return unless image.attached?
+    return image.variant(size) if needs_server_variants?
+
+    size == :preview ? prepared_preview : prepared_full
   end
 
   belongs_to :user

@@ -7,13 +7,15 @@ class Api::V1::PhotosController < ApplicationController
       return render json: { error: "Invalid upload ID" }, status: :unprocessable_content
     end
     photo = if upload_id
-      current_user.with_lock { current_user.photos.find_by(upload_id: upload_id) || save_photo(upload_id) }
+      current_user.with_lock { save_photo(current_user.photos.find_or_initialize_by(upload_id: upload_id)) }
     else
       save_photo
     end
     if photo.persisted? && photo.image.attached?
-      ExifExtractService.new(photo).extract_from_file
-      SetNearestResortService.new(photo).set_nearest_resort
+      if photo.needs_server_variants?
+        ExifExtractService.new(photo).extract_from_file
+        SetNearestResortService.new(photo).set_nearest_resort
+      end
 
       render json: photo, status: :created, serializer: Api::V1::PhotoSerializer
     else
@@ -33,8 +35,9 @@ class Api::V1::PhotosController < ApplicationController
 
   private
 
-  def save_photo(upload_id = nil)
-    photo = current_user.photos.build(upload_id: upload_id)
+  def save_photo(photo = current_user.photos.build)
+    return photo if photo.image.attached?
+
     photo.image.attach(params[:file]) if params[:file].present?
     photo.save if photo.image.attached?
     photo

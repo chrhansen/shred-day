@@ -78,6 +78,7 @@ test("restores a valid secure session and loads its account", async () => {
   const { result } = mount();
   await waitFor(() => expect(result.current.user?.email).toBe(account.email));
   expect(api.token).toBe(session.token);
+  expect(JSON.parse((SecureStore.setItemAsync as jest.Mock).mock.calls[0][1]).identity.id).toBe(account.id);
 });
 test("cached journals open before account validation finishes on a slow connection", async () => {
   (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(JSON.stringify({ ...session, identity: account }));
@@ -87,6 +88,7 @@ test("cached journals open before account validation finishes on a slow connecti
   const { result } = mount();
   await waitFor(() => expect(result.current.ready).toBe(true));
   expect(result.current.user).toEqual(account);
+  expect(shred.account).not.toHaveBeenCalled();
   await act(async () => { pending.resolve(account); });
 });
 test("an offline account refresh preserves the cached signed-in journal", async () => {
@@ -203,6 +205,7 @@ test("an existing password session that needs confirmation loses access and offe
   (shred.account as jest.Mock).mockRejectedValue(new ApiError("Confirm your email.", 401, "email_confirmation_required"));
   const { result } = mount();
   await waitFor(() => expect(result.current.ready).toBe(true));
+  await act(async () => { api.onUnauthorized?.("email_confirmation_required"); });
   expect(result.current.emailConfirmationRequired).toBe(true);
   expect(result.current.expiredIdentity?.email).toBe(account.email);
   expect(result.current.user).toBeNull();
@@ -243,6 +246,7 @@ test("reauthentication rejects a different provider account without switching th
   try {
     const { result } = mount();
     await waitFor(() => expect(result.current.user?.id).toBe(account.id));
+    (SecureStore.setItemAsync as jest.Mock).mockClear();
     await act(async () => { await expect(result.current.reauthenticate()).rejects.toThrow("Use the sign-in connected to this account."); });
     expect(result.current.user?.id).toBe(account.id);
     expect(api.token).toBe(session.token);

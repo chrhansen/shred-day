@@ -13,29 +13,21 @@ module Api
       end
 
       def preview_url
-        if object.image.attached?
-          begin
-            # Get the preview variant
-            variant = object.image.variant(:preview)
-            url_for(variant)
-          rescue StandardError => e
-            Rails.logger.error "Error generating preview variant URL for Photo ##{object.id}: #{e.message}"
-            nil
-          end
-        end
+        image_url(:preview)
       end
 
       def full_url
-         if object.image.attached?
-           begin
-             # Get the full variant
-             variant = object.image.variant(:full)
-             url_for(variant)
-           rescue StandardError => e
-             Rails.logger.error "Error generating full variant URL for Photo ##{object.id}: #{e.message}"
-             nil
-           end
-         end
+        image_url(:full)
+      end
+
+      private
+
+      def image_url(size)
+        image = object.display_image(size)
+        url_for(image) if image
+      rescue StandardError => e
+        Rails.logger.error "Error generating #{size} URL for Photo ##{object.id}: #{e.message}"
+        nil
       end
     end
   end

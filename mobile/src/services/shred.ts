@@ -110,7 +110,18 @@ export const shred = {
 export async function cacheJournal(client: QueryClient, owner: string, seasons: number[]) {
   const choices = [["skis", shred.skis], ["tags", shred.tags], ["recent-resorts", shred.recentResorts]] as const;
   const offsets = [...new Set([0, ...seasons])];
+  const cacheDays = async () => {
+    let failure: unknown;
+    for (const season of offsets) {
+      if (!offline.isActiveOwner(owner) || offline.status().offline) return;
+      if (!offline.needsSeasonRefresh(season)) continue;
+      try { await client.fetchQuery({ queryKey: ["days", season, owner], queryFn: () => shred.days(season), staleTime: 0 }); }
+      catch (error) { failure = error; }
+    }
+    if (failure) throw failure;
+  };
   await Promise.all([
+    cacheDays().finally(() => { void offline.cachePhotos(owner)?.catch(() => {}); }),
     ...choices.map(([key, queryFn]) => client.fetchQuery<unknown>({ queryKey: [key, owner], queryFn, staleTime: 60_000 })),
     ...offsets.map((season) => client.fetchQuery({
       queryKey: ["stats", season, owner], queryFn: () => shred.stats(season), staleTime: 60_000,

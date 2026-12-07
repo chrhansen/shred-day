@@ -91,22 +91,29 @@ function EditorForm({ id, initialDate, initialDay }: { id?: string; initialDate?
   const change = <K extends keyof DayForm>(key: K, value: DayForm[K]) => setForm((current) => ({ ...current, [key]: value }));
   const toggle = (key: "skiIds" | "tagIds", itemId: string) => setForm((current) => ({ ...current,
     [key]: current[key].includes(itemId) ? current[key].filter((value) => value !== itemId) : [...current[key], itemId] }));
-  const save = async () => {
-    if (saving.current || photoState.pending || owner.current !== auth.user?.id) return;
+  const save = async (omitUnavailable = false) => {
+    if (saving.current || owner.current !== auth.user?.id) return;
     setTried(true);
     if (!form.resort) { scroll.current?.scrollTo({ y: Math.max(0, resortPosition.current - 16), animated: true }); return; }
     saving.current = true; setBusy(true); setFailed(false); Keyboard.dismiss();
     try {
+      const { photos, failed } = await photoState.attachmentsForSave();
+      if (failed && !omitUnavailable) {
+        Alert.alert("Some photos couldn’t be kept on this device", "You can retry those photos or save the rest of the day now.", [
+          { text: "Keep Editing", style: "cancel" }, { text: "Save Without Unavailable Photos", onPress: () => void save(true) },
+        ]);
+        return;
+      }
       const day = await shred.saveDay({ date: form.date, resort_id: form.resort.id, ski_ids: form.skiIds,
         tag_ids: form.tagIds, notes: form.notes.trim() || null,
-        photo_ids: photoState.photos.flatMap((photo) => photo.id ? [photo.id] : []) }, id, {
+        photo_ids: photos.map(photo => photo.id) }, id, {
         resort: form.resort, skis: (skis.data || []).filter((ski) => form.skiIds.includes(ski.id)),
         tags: (tags.data || []).filter((tag) => form.tagIds.includes(tag.id)),
-        photos: photoState.photos.flatMap((photo) => photo.id ? [{ id: photo.id, filename: null, preview_url: photo.uri, full_url: photo.uri }] : []),
+        photos,
       });
       photoState.commit();
       client.setQueryData(["day", day.id, auth.user?.id], day);
-      void client.invalidateQueries(); void auth.refresh().catch(() => {});
+      void client.invalidateQueries({ queryKey: ["stats"], refetchType: "none" });
       toast(day.sync_state === "failed" ? "Saved on device · needs attention" : "Saved on device · waiting to sync"); setSavedId(day.id);
     } catch { setFailed(true); }
     finally { saving.current = false; setBusy(false); }
@@ -190,8 +197,7 @@ function EditorForm({ id, initialDate, initialDay }: { id?: string; initialDate?
       </ScrollView>
       <View style={[editorStyles.footer, { paddingBottom: 12 + (keyboardVisible ? 0 : insets.bottom) }]}>
         {failed && <Notice error={new Error("Couldn't save this day on your device. Your changes are still here. Please try again.")} />}
-        <Button title={busy ? "Saving…" : id ? "Update Day" : "Save Day"} busy={busy} disabled={photoState.pending}
-          accessibilityHint={photoState.pending ? "Retry or remove failed photos and wait for uploads to finish." : undefined} onPress={() => void save()} />
+        <Button title={busy ? "Saving…" : id ? "Update Day" : "Save Day"} busy={busy} onPress={() => void save()} />
       </View>
     </KeyboardAvoidingView>
     <ResortSheet visible={resortOpen} selected={form.resort} onClose={() => setResortOpen(false)} onSelect={(resort) => change("resort", resort)} />

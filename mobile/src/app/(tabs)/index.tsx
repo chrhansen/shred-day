@@ -6,6 +6,7 @@ import { router, useScrollToTop } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { shred } from "../../services/shred";
 import { useAuth } from "../../contexts/auth";
+import { useJournalLayout } from "../../contexts/sync";
 import { dateString, parseDay } from "../../lib/dates";
 import { initialSeasonDate, journalSections, journalSelection, localeWeekStart, monthStart, selectedDateTitle } from "../../lib/journal";
 import { Button, colors, EmptyState, Icon, IconSegmented, Notice, shadow, Skeleton, Text } from "../../components/ui";
@@ -18,9 +19,11 @@ import { SyncNotice } from "../../components/sync-notice";
 
 export default function DaysScreen() {
   const { user } = useAuth();
+  const { laidOut, onLayout } = useJournalLayout();
   const { season, setSeason } = useSeason();
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<"list" | "calendar">("list");
+  const [pullRefreshing, setPullRefreshing] = useState(false);
   const [selection, setSelection] = useState<{ season: number; date: string; month: string } | null>(null);
   const listRef = useRef<SectionList<DayEntry>>(null);
   const calendarRef = useRef<ScrollView>(null);
@@ -28,7 +31,7 @@ export default function DaysScreen() {
   useScrollToTop(calendarRef);
   const { remove } = useDayActions();
   const days = useQuery({ queryKey: ["days", season, user?.id],
-    queryFn: () => shred.days(season), enabled: Boolean(user) });
+    queryFn: () => shred.days(season), enabled: Boolean(user) && laidOut });
   const seasonStart = user?.season_start_day || "09-01";
   const range = seasonDateRange(season, seasonStart);
   const minDate = dateString(range.start), maxDate = dateString(range.end);
@@ -48,8 +51,11 @@ export default function DaysScreen() {
   const actions = (day: DayEntry) => showDayActions({ share: () => openDay(day, true), edit: () => editDay(day),
     remove: () => remove({ id: day.id, date: day.date, resort: day.resort_name, photos: day.photos?.length }, () => {}) });
   const log = (date?: string) => router.push({ pathname: "/log", params: { date: date || dateString(new Date()) } });
-  const refreshControl = <RefreshControl tintColor={colors.indigo} refreshing={days.isRefetching}
-    onRefresh={() => void days.refetch()} />;
+  const refreshControl = <RefreshControl tintColor={colors.indigo} refreshing={pullRefreshing}
+    onRefresh={() => {
+      setPullRefreshing(true);
+      void days.refetch().finally(() => setPullRefreshing(false));
+    }} />;
   const feedback = firstLoad ? <View accessibilityLabel="Loading your days" style={{ paddingTop: 12 }}>
     {[0, 1, 2, 3].map((row) => <View key={row} style={styles.skeletonRow}>
       <Skeleton width={84} height={84} borderRadius={12} />
@@ -61,7 +67,7 @@ export default function DaysScreen() {
     : entries.length === 0 && mode === "list" ? <EmptyState title={firstUse ? "Log your first day" : "No days this season"}
       description={firstUse ? "Each day you ski becomes an entry with the resort, your skis, tags, notes and photos." : `Nothing was logged between ${range.label}.`}
       action={firstUse ? <Button title="Log a Day" icon="plus" onPress={() => log()} style={{ borderRadius: 24 }} /> : undefined} /> : null;
-  return <View style={styles.screen}>
+  return <View style={styles.screen} onLayout={onLayout}>
     <SeasonHeader value={season} onChange={setSeason} right={<IconSegmented value={mode} onChange={setMode} />} />
     <View style={{ paddingHorizontal: 16, paddingTop: 4 }}><SyncNotice /></View>
     {mode === "list" ? <SectionList ref={listRef} sections={journalSections(entries)}
