@@ -20,7 +20,7 @@ on_booted do
         idle = Rails.application.executor.wrap { lifecycle.drain_if_idle }
         if idle
           Rails.logger.info("Worker queue drained; stopping idle Machine")
-          Process.kill("TERM", Process.pid)
+          Process.kill("INT", Process.pid)
           break
         end
       rescue StandardError => error

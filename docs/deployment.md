@@ -84,7 +84,9 @@ stopped worker on demand. A cold start can make the first upload slower.
 Solid Queue runs one job at a time to limit image-processing memory. The worker
 checks ready, claimed, blocked, and imminent scheduled executions in one database
 snapshot. After 60 seconds without work, it rejects new wake requests with 503
-and exits cleanly. The caller retries through shutdown and cold start. HTTP
+and sends Puma `SIGINT`. Puma then shuts down gracefully in its main loop.
+Its `SIGTERM` handler can hang waiting for the server thread during idle shutdown.
+The caller retries through shutdown and cold start. HTTP
 auto-stop is disabled on the worker because HTTP inactivity does not mean its
 background jobs have finished.
 
