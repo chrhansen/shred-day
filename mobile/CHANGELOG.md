@@ -4,6 +4,11 @@ read_when: Reviewing changes to the iPhone beta
 
 # Mobile changelog
 
+## 1.0.5 — App Store candidate, 2026-12-07
+
+- Open straight to your saved days. Once downloaded, past seasons, notes and photos are available offline, including days you have never opened. The app checks for updates after your journal is on screen.
+- Tap Save Day as soon as you choose photos. Your iPhone keeps the originals, prepares the display images and resumes interrupted uploads when you reopen the app or reconnect.
+
 ## 1.0.4 — beta, 2026-10-26
 
 - Download skis, tags, recent resorts and counts for all available seasons automatically while online. After those downloads finish, the first offline editor or season-picker visit has its saved choices and counts, even after restarting the app.

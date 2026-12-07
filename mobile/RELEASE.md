@@ -113,7 +113,7 @@ The public privacy/support copy lives in `server/app/views/legal_pages/`. Review
 
 Start with internal TestFlight testers; resolve crashes and critical flow failures before inviting external testers. Public release follows beta feedback and the owner's final store/privacy review.
 
-## Cached startup and on-device day photos
+## 1.0.5 cached startup and on-device day photos
 
 Deploy the mobile photo reservation and completion endpoints before distributing this native build. No database migration is required. Existing web and mobile uploads continue to use their existing endpoint.
 
