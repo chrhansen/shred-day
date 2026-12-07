@@ -126,6 +126,9 @@ export const offline = {
     const context = active;
     if (!context) return (await fetch()).map(entry);
     const store = await localStore();
+    const key = ["days", season, context.owner];
+    if (context.client.getQueryData(key) === undefined) await publish(context);
+    if (!stillActive(context)) throw new Error("Your sign-in changed.");
     if (online) {
       try {
         const revision = await store.revision(context.owner);
@@ -139,10 +142,10 @@ export const offline = {
         const account = await store.get<Account>(context.owner, "account");
         const { start, end } = rangeFor(season, account);
         if (!stillActive(context) || error instanceof ApiError && error.status === 401 ||
-          !await store.get(context.owner, "season:" + start + ":" + end) && !context.client.getQueryData<DayEntry[]>(["days", season, context.owner])?.length) throw error;
+          !await store.get(context.owner, "season:" + start + ":" + end) && !context.client.getQueryData<DayEntry[]>(key)?.length) throw error;
       }
     }
-    return context.client.getQueryData<DayEntry[]>(["days", season, context.owner]) || [];
+    return context.client.getQueryData<DayEntry[]>(key) || [];
   },
   async day(id: string, fetch: (id: string) => Promise<Day>) {
     const context = active;
@@ -151,6 +154,12 @@ export const offline = {
     const row = await store.dayRow(context.owner, id);
     if (row?.value.sync_state || !online && row) return displayDay(context.owner, row.value);
     if (!online) throw new Error("Open this day while connected to save it on this device.");
+    const key = ["day", id, context.owner];
+    if (row && context.client.getQueryData(key) === undefined) {
+      const cached = await displayDay(context.owner, row.value);
+      if (!stillActive(context)) throw new Error("Your sign-in changed.");
+      context.client.setQueryData(key, cached);
+    }
     const localId = row?.key.slice(4) || id;
     const revision = await store.revision(context.owner);
     try {

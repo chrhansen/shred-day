@@ -1,7 +1,7 @@
 import { requireNativeModule } from "expo";
 import { randomUUID } from "expo-crypto";
 import { Directory, File, Paths } from "expo-file-system";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import { ApiClient, ApiError } from "./api";
 import { isLocalPhoto, relativePhotoUri, resolvePhotoUri } from "./offline-photos";
 import type { Change, OfflineStore, LocalPhoto } from "./offline-store";
@@ -18,16 +18,20 @@ export const transferTime = {
 type Reservation = { id: string; upload_id: string };
 type Transfer = { owner: string; store: OfflineStore; client: ApiClient; active: () => boolean };
 
+function inaccessiblePhoto(message: string) {
+  // iOS may protect the file while the device is locked.
+  return AppState.currentState === "active" ? new ApiError(message, 422) : new Error("Retry when the iPhone is unlocked.");
+}
 async function uploadPrepared(client: ApiClient, local: LocalPhoto): Promise<Photo> {
   const uri = resolvePhotoUri(local.uri);
   const source = new File(uri);
-  if (!source.exists) throw new ApiError("The photo is missing from this device. Edit the day to remove or replace it.", 422);
+  if (!source.exists) throw inaccessiblePhoto("The photo is missing from this device. Edit the day to remove or replace it.");
   const directory = new Directory(Paths.cache, "day-photo-" + randomUUID());
   directory.create();
   try {
     let images: Rendered;
     try { images = await renderer().prepare(uri, directory.uri); }
-    catch { throw new ApiError("This photo could not be prepared. Edit the day to remove or replace it.", 422); }
+    catch { throw inaccessiblePhoto("This photo could not be prepared. Edit the day to remove or replace it."); }
     const form = new FormData();
     form.append("original", source);
     form.append("original_filename", local.filename || source.name);

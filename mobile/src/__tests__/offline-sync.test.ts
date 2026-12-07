@@ -1,4 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
+import { AppState } from "react-native";
 import { offline, localStore } from "../lib/offline";
 import { api } from "../lib/api";
 import type { Account, Day, DayInput } from "../lib/types";
@@ -89,6 +90,26 @@ test("saves the server day before preparing photos and resumes a lost upload ack
   expect(await (await localStore()).changes(account.id)).toEqual([]);
   offline.setOnline(false);
   expect(await offline.day(day.id, async () => day)).toMatchObject({ photos: [expect.objectContaining({ full_url: local.full_url })] });
+});
+test("a photo that becomes unreadable while locked stays queued until the phone is active", async () => {
+  const local = { id: "local_photo_locked", filename: "ski.heic", full_url: "file:///documents/ski.heic", preview_url: null };
+  const reservation = { id: "photo_reserved", upload_id: local.id };
+  const serverPhoto = { ...local, id: reservation.id, full_url: null };
+  await offline.save({ ...body, photo_ids: [local.id] }, undefined, { resort: day.resort, skis: [], tags: [], photos: [local] });
+  fetchMock.mockResolvedValueOnce(response([reservation])).mockResolvedValueOnce(response({ day: { ...day, photos: [serverPhoto] } }));
+  mockPrepare.mockRejectedValueOnce(new Error("File protected"));
+  const previous = AppState.currentState;
+  try {
+    AppState.currentState = "background";
+    await expect(offline.sync()).rejects.toThrow("unlocked");
+    const [queued] = await (await localStore()).changes(account.id);
+    expect(queued.error).toBeUndefined();
+    AppState.currentState = "active";
+    fetchMock.mockResolvedValueOnce(response({ ...serverPhoto, full_url: "https://example.test/full.jpg" }));
+    await offline.sync();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(await (await localStore()).changes(account.id)).toEqual([]);
+  } finally { AppState.currentState = previous; }
 });
 test("a conflicting update keeps the local day and blocks later changes to that day", async () => {
   await offline.days(0, async () => [day]);

@@ -114,7 +114,7 @@ test("a cold launch exposes saved counts while connectivity and refresh requests
   }
 });
 
-test("unopened seasons, day details and downloaded photos survive a cold restart without network", async () => {
+test("cached seasons, day details and photos survive offline restart and memory eviction", async () => {
   const historical: Day = { id: "day_old", date: rangeFor(-1, account).start, resort: resorts[0], notes: "Last winter",
     day_number: 1, shared_at: null, tags: [], skis: [], photos: [{ id: "pho_old", filename: "old.jpg",
       full_url: "https://example.test/full.jpg", preview_url: "https://example.test/preview.jpg" }] };
@@ -137,4 +137,19 @@ test("unopened seasons, day details and downloaded photos survive a cold restart
   expect(reads.mock.calls.filter(([, key]) => key.startsWith("image:"))).toHaveLength(0);
   expect(await shred.day(historical.id)).toMatchObject({ resort: resorts[0], notes: "Last winter" });
   expect(fetchMock).not.toHaveBeenCalled();
+
+  offline.setOnline(true);
+  const dayKey = ["day", historical.id, account.id];
+  const seasonKey = ["days", -1, account.id];
+  for (const [key, read, expected] of [
+    [dayKey, (gate: Promise<void>) => offline.day(historical.id, async () => { await gate; return historical; }), { notes: "Last winter" }],
+    [seasonKey, (gate: Promise<void>) => offline.days(-1, async () => { await gate; return [historical]; }), [{ notes: "Last winter" }]],
+  ] as const) {
+    client.removeQueries({ queryKey: key });
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const refreshing = client.fetchQuery<unknown>({ queryKey: key, queryFn: () => read(gate) });
+    try { await waitFor(() => expect(client.getQueryData(key)).toMatchObject(expected)); }
+    finally { release(); await refreshing; }
+  }
 });
