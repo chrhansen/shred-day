@@ -8,6 +8,10 @@ read_when: Signing, distributing or reviewing the Shred.Day iOS app
 
 `eas.json` provides `development` (development client/internal), `simulator` (internal simulator), `preview` (internal device distribution) and `production` (store distribution, remote build numbers and auto-increment). Release builds use `https://shred.day` unless explicitly configured otherwise. Do not distribute a build pointed at a developer's local API.
 
+Production iOS builds use Xcode 27.2 to meet Apple's April 2027 SDK requirement. With this SDK, `enableSceneSupport` lets Expo SDK 57 register the UIKit scene delegate required on iOS 27. [Apple submission requirements](https://developer.apple.com/app-store/submitting/) · [EAS build images](https://docs.expo.dev/build-reference/infrastructure/) · [Expo scene support](https://docs.expo.dev/versions/v57.0.0/sdk/build-properties/#enablescenesupport)
+
+To verify a signed IPA, run `unzip -p Shred.Day.ipa 'Payload/ShredDay.app/Info.plist' | plutil -extract DTSDKName raw -`. The pinned image produces `iphoneos27.2`. The app's minimum iOS version is 16.4.
+
 ```sh
 npx eas-cli@24.13.0 project:info
 npx eas-cli@24.13.0 build --platform ios --profile production
