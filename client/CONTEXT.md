@@ -15,7 +15,7 @@ Use this file to keep timeless knowledge about the client-side codebase. Capture
 - Prefer React Query for server state; reach for context only when data truly needs global sync.
 
 ## Testing & Tooling Notes
-- Jest/Vitest unit tests: mock `import.meta.env` via module mocks (see `jest.config.cjs` mappings) and use the mocks in `src/lib/__mocks__/`.
+- In Jest tests, mock `import.meta.env` using the mappings in `jest.config.cjs` and mocks in `src/lib/__mocks__/`.
 - Cypress: set up `cy.intercept` **before** triggering actions, use `[data-sonner-toast]` for toast assertions, and lean on wildcard routes for flexible matching.
 - FormData requests must omit `Content-Type` so the browser sets boundaries automatically.
 - 204 responses require explicit `.text()`/`.json()` guards—`apiClient` already handles this; reuse it.

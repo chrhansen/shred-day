@@ -8,7 +8,7 @@ read_when: Signing, distributing or reviewing the Shred.Day iOS app
 
 `eas.json` provides `development` (development client/internal), `simulator` (internal simulator), `preview` (internal device distribution) and `production` (store distribution, remote build numbers and auto-increment). Release builds use `https://shred.day` unless explicitly configured otherwise. Do not distribute a build pointed at a developer's local API.
 
-Production iOS builds use Xcode 27.2 to meet Apple's April 2027 SDK requirement. Expo SDK 58 supplies the UIKit scene delegate required on iOS 27. [Apple submission requirements](https://developer.apple.com/app-store/submitting/) · [EAS build images](https://docs.expo.dev/build-reference/infrastructure/) · [Expo scene support](https://docs.expo.dev/versions/v58.0.0/sdk/build-properties/#enablescenesupport)
+Production iOS builds use Xcode 27.2 to meet Apple's April 2027 SDK requirement. Expo SDK 58 supplies the UIKit scene delegate required on iOS 27. [Apple submission requirements](https://developer.apple.com/app-store/submitting/) · [EAS build images](https://docs.expo.dev/build-reference/infrastructure/)
 
 To verify a signed IPA, run `unzip -p Shred.Day.ipa 'Payload/ShredDay.app/Info.plist' | plutil -extract DTSDKName raw -`. The pinned image produces `iphoneos27.2`. The app's minimum iOS version is 16.4.
 
@@ -60,7 +60,7 @@ Use Xcode's simulator signing pipeline when building a Release artifact for Devi
 
 ## Dependency review
 
-The December 12, 2026 refresh uses Expo 58.0.24, React Native 0.88.1 and React 19.3.0. The installed packages match that SDK's version table. Expo Doctor recommends newer patches published inside the 30-day hold. The full npm audit reports 26 moderate package findings, including 24 in the production dependency graph. They trace to `glob`, `minimatch` and `css-what` in upstream tooling and SVG dependencies.
+The December 12, 2026 refresh uses Expo 58.0.24, React Native 0.88.1 and React 19.3.0. The installed packages match that SDK's version table. Expo Doctor passed 19 of 20 checks. Its version check recommended 3 minor and 11 patch updates, all published within the last 30 days. The full npm audit reports 26 moderate package findings, including 24 in the production dependency graph. They trace to `glob`, `minimatch` and `css-what` in upstream tooling and SVG dependencies.
 
 ### SDK 57 releases
 
@@ -70,7 +70,7 @@ The 1.0.2 bug-fix build preserves that lockfile's dependency versions. Expo Doct
 
 The 1.0.3 build uses Expo 57.0.31, Linking 57.0.13 and Router 57.0.29, with SDK-compatible `expo-sqlite`, `expo-network` and the SQLite dependency `expo-asset`. Expo Doctor passed all 21 checks during preparation. Recheck the final lockfile and archive rather than treating an SDK-compatible install as a security audit.
 
-SDK 57 still includes the `decode-uri-component` [CPU-exhaustion advisory](https://github.com/SamVerschueren/decode-uri-component/security/advisories/GHSA-vcc3-ghjq-m6fr). Router 57.0.26's active link parser uses `URLSearchParams`; four normal/malformed query probes, including 10,000 invalid bytes, made zero calls to a throwing decoder-parser spy. A bundled navigation fallback retains that call. Recheck reachability if navigation changes, and test malformed links on the final native build before distribution. An unchecked decoder override is not a verified remedy: its patched ESM default export differs from the installed CommonJS consumer. Revisit supported upstream patches before public release; tooling advisories also remain open. App navigation imports must use the SDK 57 Router entry points described in [README.md](README.md).
+SDK 57 still includes the `decode-uri-component` [CPU-exhaustion advisory](https://github.com/SamVerschueren/decode-uri-component/security/advisories/GHSA-vcc3-ghjq-m6fr). Router 57.0.26's active link parser uses `URLSearchParams`; four normal/malformed query probes, including 10,000 invalid bytes, made zero calls to a throwing decoder-parser spy. A bundled navigation fallback retains that call. Recheck reachability if navigation changes, and test malformed links on the final native build before distribution. An unchecked decoder override is not a verified remedy: its patched ESM default export differs from the installed CommonJS consumer. Revisit supported upstream patches before public release; tooling advisories also remain open. See [README.md](README.md) for the current Expo Router imports.
 
 ## Store copy
 

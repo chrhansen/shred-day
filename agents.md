@@ -16,7 +16,7 @@ Use this document as the single source of truth for onboarded coding agents. It 
 
 ## Local Development
 1. **Install dependencies**
-   - `npm install` inside `client`
+   - `npm ci` inside `client`
    - `bundle install` inside `server`
 2. **Run apps**
    - Client dev server: `npm run dev` (defaults to http://localhost:8080)
@@ -31,7 +31,7 @@ Use this document as the single source of truth for onboarded coding agents. It 
 
 ## Testing Expectations
 - **Backend:** `bundle exec rspec` (targets under `spec/models`, `spec/requests`, `spec/services`, etc.).
-- **Frontend:** Vitest for unit/component (`npm test`), Cypress for E2E (`npx cypress open` or `npx cypress run`; requires client + server running).
+- Run Jest unit and component tests with `npm test`. Start both client and server for Cypress end-to-end tests (`npx cypress open` or `npx cypress run`).
 - Add or update tests whenever behavior changes, especially around active initiatives (text import parsing, Google sign-in).
 - Request specs: always cover unauthenticated (401) and, where relevant, unauthorized (403/404) cases.
 
