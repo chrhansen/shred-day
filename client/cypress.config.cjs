@@ -2,7 +2,7 @@ const { defineConfig } = require("cypress");
 const { createConfirmedUser } = require("./cypress/tasks/confirmed-user.cjs");
 
 module.exports = defineConfig({
-  env: {
+  expose: {
     apiUrl: "http://localhost:3000",
   },
   e2e: {

@@ -3,7 +3,7 @@
 Rails API for Shred.Day, backed by PostgreSQL and Active Storage.
 
 ## Requirements
-- Ruby 3.3.0 (see `server/.ruby-version`).
+- Ruby 3.4.13 (see `server/.ruby-version`).
 - PostgreSQL (dev uses `shred_day_development` plus `shred_day_development_queue`).
 - Bundler.
 

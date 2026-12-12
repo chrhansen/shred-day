@@ -30,9 +30,9 @@ afterEach(() => client.clear());
 test("sharing waits for server confirmation, merges a partial response and rejects duplicate toggles", async () => {
   let finish!: (result: Partial<Day>) => void;
   (shred.shareDay as jest.Mock).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
-  const { result } = renderHook(() => useDaySharing(day.id), { wrapper });
+  const { result } = await renderHook(() => useDaySharing(day.id), { wrapper });
   let request!: Promise<void>;
-  act(() => { request = result.current.update(true); void result.current.update(true); });
+  await act(() => { request = result.current.update(true); void result.current.update(true); });
   expect(shred.shareDay).toHaveBeenCalledTimes(1);
   expect(client.getQueryData<Day>(["day", day.id, "user_1"])?.shared_at).toBeNull();
   expect(result.current.busy).toBe(true);
@@ -48,7 +48,7 @@ test("unconfirmed revocation invalidates stale views; retry confirms the private
   client.setQueryData(["day", day.id, "user_1"], { ...day, shared_at: "2026-10-11T12:00:00Z" });
   client.setQueryData(["shared-day", day.id], day);
   (shred.unshareDay as jest.Mock).mockRejectedValueOnce(new Error("Network unavailable")).mockResolvedValueOnce({ id: day.id, shared_at: null });
-  const { result } = renderHook(() => useDaySharing(day.id), { wrapper });
+  const { result } = await renderHook(() => useDaySharing(day.id), { wrapper });
   await act(async () => { await result.current.update(false); });
   expect(result.current.failed).toBe(true);
   expect(client.getQueryData<Day>(["day", day.id, "user_1"])?.shared_at).not.toBeNull();
@@ -62,30 +62,30 @@ test("unconfirmed revocation invalidates stale views; retry confirms the private
 
 test("stopping sharing asks before sending the revocation request", async () => {
   const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-  const view = render(<DayShareSheet day={{ ...day, shared_at: "2026-10-11T12:00:00Z" }} visible onClose={jest.fn()} />, { wrapper });
-  fireEvent(view.getByLabelText("Public link"), "valueChange", false);
+  const view = await render(<DayShareSheet day={{ ...day, shared_at: "2026-10-11T12:00:00Z" }} visible onClose={jest.fn()} />, { wrapper });
+  await fireEvent(view.getByLabelText("Public link"), "valueChange", false);
   expect(alert).toHaveBeenCalledWith("Stop sharing this day?", expect.stringContaining("stop working"), expect.any(Array));
   expect(shred.unshareDay).not.toHaveBeenCalled();
   alert.mockRestore();
 });
 
 test("dismissing the native share dialog keeps an explicitly enabled public link", async () => {
-  const nativeShare = jest.spyOn(Share, "share").mockResolvedValue({ action: Share.dismissedAction });
-  const view = render(<DayShareSheet day={{ ...day, shared_at: "2026-10-11T12:00:00Z" }} visible onClose={jest.fn()} />, { wrapper });
+  const nativeShare = jest.spyOn(Share, "share").mockResolvedValue({ action: Share.dismissedAction, activityType: undefined });
+  const view = await render(<DayShareSheet day={{ ...day, shared_at: "2026-10-11T12:00:00Z" }} visible onClose={jest.fn()} />, { wrapper });
   expect(view.getByText("Your email address stays private.")).toBeTruthy();
   expect(view.getByText("Photos may include their recorded location and capture time.")).toBeTruthy();
-  fireEvent.press(view.getByText("Share Link…"));
+  await fireEvent.press(view.getByText("Share Link…"));
   await waitFor(() => expect(nativeShare).toHaveBeenCalledWith(expect.objectContaining({ url: "https://shred.day/d/day_1" }), expect.any(Object)));
   expect(shred.unshareDay).not.toHaveBeenCalled();
   nativeShare.mockRestore();
 });
 
-test("public preview waits for the iOS share sheet to dismiss before navigation", () => {
+test("public preview waits for the iOS share sheet to dismiss before navigation", async () => {
   const close = jest.fn();
-  const view = render(<DayShareSheet day={{ ...day, shared_at: "2026-10-11T12:00:00Z" }} visible onClose={close} />, { wrapper });
-  fireEvent.press(view.getByText("Preview public page"));
+  const view = await render(<DayShareSheet day={{ ...day, shared_at: "2026-10-11T12:00:00Z" }} visible onClose={close} />, { wrapper });
+  await fireEvent.press(view.getByText("Preview public page"));
   expect(close).toHaveBeenCalled();
   expect(router.push).not.toHaveBeenCalled();
-  fireEvent(view.getByTestId("share-sheet"), "accessibilityEscape");
+  await fireEvent(view.getByTestId("share-sheet"), "accessibilityEscape");
   expect(router.push).toHaveBeenCalledWith({ pathname: "/d/[id]", params: { id: day.id } });
 });

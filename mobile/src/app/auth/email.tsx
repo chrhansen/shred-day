@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, type TextInputInstance, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useAuth } from "../../contexts/auth";
 import { Button, Field, IconButton, Notice, Screen, Segmented, Text, colors } from "../../components/ui";
@@ -22,7 +22,7 @@ export default function EmailAuthScreen() {
   const [confirmation, setConfirmation] = useState<{ sent: boolean } | null>(
     (initialMode === "confirm" || auth.emailConfirmationRequired) && auth.expiredIdentity?.email ? { sent: false } : null,
   );
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
   const validation = emailValidation(email, password, mode === "signup");
   const perform = async (provider?: Provider) => {
     if (busy) return;

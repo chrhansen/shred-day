@@ -28,7 +28,7 @@ test("failed local copies are identified explicitly and can be retried", async (
   (stagePhoto as jest.Mock)
     .mockRejectedValueOnce(new Error("Connection lost"))
     .mockResolvedValueOnce(photo);
-  const { result } = renderHook(useDayPhotos);
+  const { result } = await renderHook(useDayPhotos);
   await act(async () => {
     await result.current.pick(false);
   });
@@ -42,23 +42,23 @@ test("failed local copies are identified explicitly and can be retried", async (
 });
 test("canceling an editor cleans up newly copied photos and keeps original attachments", async () => {
   (stagePhoto as jest.Mock).mockResolvedValue(photo);
-  const { result, unmount } = renderHook(useDayPhotos);
+  const { result, unmount } = await renderHook(useDayPhotos);
   await act(async () => {
     result.current.load([{ ...photo, id: "original" }]);
     await result.current.pick(false);
   });
-  unmount();
+  await unmount();
   expect(discardLocalPhoto).toHaveBeenCalledWith(photo.full_url);
   expect(discardLocalPhoto).not.toHaveBeenCalledWith("original");
 });
 test("saved photos survive editor unmount", async () => {
   (stagePhoto as jest.Mock).mockResolvedValue(photo);
-  const { result, unmount } = renderHook(useDayPhotos);
+  const { result, unmount } = await renderHook(useDayPhotos);
   await act(async () => {
     await result.current.pick(false);
   });
-  act(() => result.current.commit());
-  unmount();
+  await act(() => result.current.commit());
+  await unmount();
   expect(discardLocalPhoto).not.toHaveBeenCalled();
 });
 test("a late copy is removed if its editor was closed while copying", async () => {
@@ -69,13 +69,13 @@ test("a late copy is removed if its editor was closed while copying", async () =
         finish = resolve;
       }),
   );
-  const { result, unmount } = renderHook(useDayPhotos);
+  const { result, unmount } = await renderHook(useDayPhotos);
   let pending!: Promise<void>;
-  act(() => {
+  await act(() => {
     pending = result.current.pick(false);
   });
   await waitFor(() => expect(stagePhoto).toHaveBeenCalled());
-  unmount();
+  await unmount();
   await act(async () => {
     finish(photo);
     await pending;
@@ -86,7 +86,7 @@ test("denied camera permission explains the next step without opening the camera
   (ImagePicker.requestCameraPermissionsAsync as jest.Mock).mockResolvedValue({
     granted: false,
   });
-  const { result } = renderHook(useDayPhotos);
+  const { result } = await renderHook(useDayPhotos);
   await act(async () => {
     await result.current.pick(true);
   });
@@ -96,9 +96,9 @@ test("denied camera permission explains the next step without opening the camera
 test("a second library tap cannot open another picker while selection is pending", async () => {
   let finish!: (value: unknown) => void;
   (ImagePicker.launchImageLibraryAsync as jest.Mock).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
-  const { result } = renderHook(useDayPhotos);
+  const { result } = await renderHook(useDayPhotos);
   let pending!: Promise<void>;
-  act(() => { pending = result.current.pick(false); });
+  await act(() => { pending = result.current.pick(false); });
   await act(async () => { await result.current.pick(false); });
   expect(result.current.picking).toBe(true);
   expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledTimes(1);
@@ -108,23 +108,23 @@ test("a second library tap cannot open another picker while selection is pending
 test("duplicate retry taps cannot copy the same failed photo twice", async () => {
   let finish!: (value: unknown) => void;
   (stagePhoto as jest.Mock).mockRejectedValueOnce(new Error("Connection lost"));
-  const { result } = renderHook(useDayPhotos);
+  const { result } = await renderHook(useDayPhotos);
   await act(async () => { await result.current.pick(false); });
   (stagePhoto as jest.Mock).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
   let pending!: Promise<void>;
-  act(() => { pending = result.current.retry(result.current.photos[0]); });
+  await act(() => { pending = result.current.retry(result.current.photos[0]); });
   expect(result.current.retry(result.current.photos[0])).toBe(pending);
   expect(stagePhoto).toHaveBeenCalledTimes(2);
   await act(async () => { finish(photo); await pending; });
   expect(result.current.photos).toHaveLength(1);
   expect(result.current.picking).toBe(false);
 });
-test("initial edit attachments are ready immediately and removing them does not delete the saved originals", () => {
+test("initial edit attachments are ready immediately and removing them does not delete the saved originals", async () => {
   const original = { ...photo, id: "original" };
-  const { result, unmount } = renderHook(() => useDayPhotos([original]));
+  const { result, unmount } = await renderHook(() => useDayPhotos([original]));
   expect(result.current.photos[0].id).toBe("original");
   expect(result.current.picking).toBe(false);
-  act(() => result.current.remove(result.current.photos[0]));
-  unmount();
+  await act(() => result.current.remove(result.current.photos[0]));
+  await unmount();
   expect(discardLocalPhoto).not.toHaveBeenCalled();
 });

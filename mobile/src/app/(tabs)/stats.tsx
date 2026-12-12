@@ -1,4 +1,4 @@
-import { RefreshControl, ScrollView, View } from "react-native";
+import { RefreshControl, ScrollView, type ScrollViewInstance, View } from "react-native";
 import { useRef } from "react";
 import { router, useScrollToTop } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -16,7 +16,7 @@ import type { SeasonStats } from "../../lib/types";
 import { radius } from "../../theme";
 
 export default function StatsScreen() {
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   useScrollToTop(scroll);
   const { user } = useAuth();
   const { season, setSeason } = useSeason();

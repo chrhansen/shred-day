@@ -42,7 +42,7 @@ export function BottomSheet({ visible, onClose, title, children, footer,
     keyboardDismissMode="interactive" style={{ flexShrink: 1 }}
     contentContainerStyle={[{ paddingHorizontal: 20, paddingBottom: 20, gap: 16 }, contentStyle]}>{children}</ScrollView>
     : <View style={[{ paddingHorizontal: 20, paddingBottom: 20, gap: 16 }, contentStyle]}>{children}</View>;
-  return <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onDismiss={onDismiss}
+  return <Modal testID="bottom-sheet" visible={visible} transparent animationType="fade" statusBarTranslucent onDismiss={onDismiss}
     onRequestClose={() => { if (dismissible) onClose(); }}>
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}
       enabled={keyboardAvoiding} style={{ flex: 1 }}>

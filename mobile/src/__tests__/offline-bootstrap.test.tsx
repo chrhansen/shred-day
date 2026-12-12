@@ -1,4 +1,4 @@
-import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor, type RenderResult } from "@testing-library/react-native";
 import { AppState, Text } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as Network from "expo-network";
@@ -31,11 +31,11 @@ const tags = [{ id: "tag_1", name: "Friends" }];
 const resorts = [{ id: "res_1", name: "Sölden", country: "Austria", latitude: null, longitude: null }];
 let client: QueryClient;
 let fetchMock: jest.SpyInstance;
-let view: ReturnType<typeof render> | undefined;
+let view: RenderResult | undefined;
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
 function Journal() { return <Text testID="journal-layout" onLayout={useJournalLayout().onLayout}>Journal</Text>; }
-const mount = () => { view = render(<QueryClientProvider client={client}><SyncProvider><Journal /></SyncProvider></QueryClientProvider>);
-  fireEvent(view.getByTestId("journal-layout"), "layout"); return view;
+const mount = async () => { view = await render(<QueryClientProvider client={client}><SyncProvider><Journal /></SyncProvider></QueryClientProvider>);
+  await fireEvent(view.getByTestId("journal-layout"), "layout"); return view;
 };
 
 beforeEach(async () => {
@@ -52,17 +52,17 @@ beforeEach(async () => {
     return { ok: true, status: 200, json: async () => data } as Response;
   });
 });
-afterEach(() => { view?.unmount(); view = undefined; client.clear(); offline.detach(); jest.restoreAllMocks(); });
+afterEach(async () => { await view?.unmount(); view = undefined; client.clear(); offline.detach(); jest.restoreAllMocks(); });
 
 test("launch caches day choices and season counts before any editor or picker is opened", async () => {
-  mount();
+  await mount();
   await waitFor(() => {
     expect(client.getQueryData(["skis", account.id])).toEqual(skis);
     expect(client.getQueryData(["tags", account.id])).toEqual(tags);
     expect(client.getQueryData(["recent-resorts", account.id])).toEqual(resorts);
     expect(client.getQueryData(["stats", -1, account.id])).toMatchObject({ summary: { totalDays: 80 } });
   });
-  view?.unmount(); view = undefined; client.clear(); offline.detach(); offline.setOnline(false);
+  await view?.unmount(); view = undefined; client.clear(); offline.detach(); offline.setOnline(false);
   client = newClient(); await offline.activate(account.id, client); fetchMock.mockClear();
   expect(await shred.skis()).toEqual(skis);
   expect(await shred.tags()).toEqual(tags);
@@ -82,7 +82,7 @@ test("launch caches day choices and season counts before any editor or picker is
 test("reference downloads start while an existing upload is still in progress", async () => {
   let finish!: () => void;
   jest.spyOn(offline, "sync").mockImplementation(() => new Promise<void>((resolve) => { finish = resolve; }));
-  mount();
+  await mount();
   try {
     await waitFor(() => expect(client.getQueryData(["recent-resorts", account.id])).toEqual(resorts));
   } finally {
@@ -100,7 +100,7 @@ test("a cold launch exposes saved counts while connectivity and refresh requests
   const blocked = new Promise<void>(resolve => { finishFetch = resolve; });
   const originalFetch = fetchMock.getMockImplementation()!;
   fetchMock.mockImplementation(async (...args) => { await blocked; return originalFetch(...args); });
-  mount();
+  await mount();
   try {
     await waitFor(() => {
       expect(client.getQueryState(["stats", -1, account.id])?.fetchStatus).toBe("fetching");
@@ -109,7 +109,7 @@ test("a cold launch exposes saved counts while connectivity and refresh requests
     await act(async () => { finishNetwork({ isConnected: false, isInternetReachable: false }); });
     expect(client.getQueryData(["stats", -1, account.id])).toMatchObject({ summary: { totalDays: 80 } });
   } finally {
-    view?.unmount(); view = undefined;
+    await view?.unmount(); view = undefined;
     await act(async () => { finishFetch(); });
   }
 });
@@ -123,11 +123,11 @@ test("cached seasons, day details and photos survive offline restart and memory 
     ? { ok: true, json: async () => [historical] } : fetchOther(...args));
   const file = "journal/" + account.id + "/downloads/pho_old.jpg";
   const download = jest.spyOn(photoFiles, "downloadJournalPhoto").mockResolvedValue(file);
-  mount();
+  await mount();
   const store = await localStore();
   await waitFor(async () => expect(await store.get(account.id, "image:pho_old")).toBe(file));
   expect(download).toHaveBeenCalledWith(account.id, historical.photos[0], expect.any(Function));
-  view?.unmount(); view = undefined; client.clear(); offline.detach();
+  await view?.unmount(); view = undefined; client.clear(); offline.detach();
   fetchMock.mockClear(); offline.setOnline(false); client = newClient();
   const reads = jest.spyOn(store, "get");
   await offline.activate(account.id, client);

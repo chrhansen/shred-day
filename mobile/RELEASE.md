@@ -8,7 +8,7 @@ read_when: Signing, distributing or reviewing the Shred.Day iOS app
 
 `eas.json` provides `development` (development client/internal), `simulator` (internal simulator), `preview` (internal device distribution) and `production` (store distribution, remote build numbers and auto-increment). Release builds use `https://shred.day` unless explicitly configured otherwise. Do not distribute a build pointed at a developer's local API.
 
-Production iOS builds use Xcode 27.2 to meet Apple's April 2027 SDK requirement. With this SDK, `enableSceneSupport` lets Expo SDK 57 register the UIKit scene delegate required on iOS 27. [Apple submission requirements](https://developer.apple.com/app-store/submitting/) · [EAS build images](https://docs.expo.dev/build-reference/infrastructure/) · [Expo scene support](https://docs.expo.dev/versions/v57.0.0/sdk/build-properties/#enablescenesupport)
+Production iOS builds use Xcode 27.2 to meet Apple's April 2027 SDK requirement. Expo SDK 58 supplies the UIKit scene delegate required on iOS 27. [Apple submission requirements](https://developer.apple.com/app-store/submitting/) · [EAS build images](https://docs.expo.dev/build-reference/infrastructure/) · [Expo scene support](https://docs.expo.dev/versions/v58.0.0/sdk/build-properties/#enablescenesupport)
 
 To verify a signed IPA, run `unzip -p Shred.Day.ipa 'Payload/ShredDay.app/Info.plist' | plutil -extract DTSDKName raw -`. The pinned image produces `iphoneos27.2`. The app's minimum iOS version is 16.4.
 
@@ -59,6 +59,10 @@ Launch/reconnect/foreground now download skis, tags, recent resorts and statisti
 Use Xcode's simulator signing pipeline when building a Release artifact for Device Hub. Keep code signing and base-entitlement injection enabled; Xcode writes simulator claims separately from the code signature. An unsigned build can render screens while failing SecureStore operations. Manually adding Apple capability claims to an ad hoc signature prevents launch; signing those claims with a development certificate also requires a matching profile. Neither result establishes a product authentication failure.
 
 ## Dependency review
+
+The December 12, 2026 refresh uses Expo 58.0.24, React Native 0.88.1 and React 19.3.0. The installed packages match that SDK's version table. Expo Doctor recommends newer patches published inside the 30-day hold. The full npm audit reports 26 moderate package findings, including 24 in the production dependency graph. They trace to `glob`, `minimatch` and `css-what` in upstream tooling and SVG dependencies.
+
+### SDK 57 releases
 
 The 1.0.1 lockfile uses supported SDK 57 patches (Expo 57.0.28, Router 57.0.26). Its reviewed npm runtime audit reports 64 package findings from five inherited leaf advisories, including build/test tools; these are not 64 independent app defects. UI dependencies introduced no new leaf advisory. Avoid `npm audit fix --force`, which proposes incompatible SDK/Router changes.
 

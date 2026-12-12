@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
-ARG RUBY_VERSION=3.3.0
-ARG NODE_VERSION=20
+ARG RUBY_VERSION=3.4.13
+ARG NODE_VERSION=24.24.0
 
 # --- Base Stage --------------------------------------------------------------
-FROM ruby:${RUBY_VERSION}-slim AS base
+FROM ruby:${RUBY_VERSION}-slim-bookworm AS base
 WORKDIR /rails
 
 RUN set -eux; \

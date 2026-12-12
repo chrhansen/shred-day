@@ -44,7 +44,7 @@ export function TagDonut({ tags }: { tags: SeasonStats["tags"] }) {
           <Svg width={148} height={148} accessible={false} style={{ position: "absolute", inset: 0 }}>
             {slices.map((tag) => {
               const gap = slices.length === 1 ? 0 : Math.min(circumference / 300, tag.fraction * circumference * 0.15);
-              return <Circle key={tag.name} cx={74} cy={74} r={61} fill="none" stroke={tag.color} strokeWidth={26}
+              return <Circle key={tag.name} testID={`tag-slice-${tag.name}`} cx={74} cy={74} r={61} fill="none" stroke={tag.color} strokeWidth={26}
                 strokeDasharray={`${Math.max(0, tag.fraction * circumference - gap)} ${circumference}`}
                 strokeDashoffset={-tag.start * circumference} rotation={-90} origin="74,74"
                 opacity={active && active.name !== tag.name ? 0.22 : 1} />;

@@ -5,7 +5,7 @@ import {
   Cell,
   ResponsiveContainer,
   Tooltip,
-  type TooltipProps,
+  type TooltipContentProps,
   XAxis,
   YAxis,
 } from "recharts";
@@ -73,7 +73,7 @@ function generateSeasonData(data: MonthDatum[], seasonStartMonth: number): Array
 
 type SeasonPoint = { month: string; fullMonth: string; days: number };
 
-function CustomTooltip({ active, payload }: TooltipProps<number, string>) {
+function CustomTooltip({ active, payload }: TooltipContentProps<number, string>) {
   if (active && payload && payload.length) {
     const d = payload[0]?.payload as SeasonPoint | undefined;
     if (!d) return null;
@@ -130,7 +130,7 @@ export function DaysPerMonthChart({
                 allowDecimals={false}
               />
               <Tooltip
-                content={<CustomTooltip />}
+                content={CustomTooltip}
                 cursor={{ fill: "rgba(79, 70, 229, 0.1)" }}
               />
               <Bar

@@ -2,7 +2,6 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { MonthBars } from "../month-bars";
 import { TagDonut } from "../breakdowns";
 import { ResortMapCard } from "../resort-map-card";
-import { Circle } from "react-native-svg";
 import { busiestMonth, mappedResorts, seasonMonths, tagSegments } from "../../../lib/season-charts";
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -21,27 +20,27 @@ test("season month chart follows a custom cutoff, preserves zero months and pick
   expect(months[busiestMonth(months)].key).toBe("Jan");
   expect(seasonMonths([{ month: "Jan", days: 3 }], "2026-03-15")[0].key).toBe("Mar");
 });
-test("chart selection works through chart touch, VoiceOver adjustment and full-sized month sheet", () => {
-  const screen = render(<MonthBars months={months} />);
+test("chart selection works through chart touch, VoiceOver adjustment and full-sized month sheet", async () => {
+  const screen = await render(<MonthBars months={months} />);
   expect(screen.getByRole("button", { name: "January, 9 days. Choose month" })).toBeTruthy();
   const chart = screen.getByRole("adjustable");
-  fireEvent(chart, "layout", { nativeEvent: { layout: { width: 300 } } });
-  fireEvent.press(chart, { nativeEvent: { locationX: 75 } });
+  await fireEvent(chart, "layout", { nativeEvent: { layout: { width: 300 } } });
+  await fireEvent.press(chart, { nativeEvent: { locationX: 75 } });
   expect(screen.getByRole("button", { name: "December, 7 days. Choose month" })).toBeTruthy();
-  fireEvent(chart, "accessibilityAction", { nativeEvent: { actionName: "increment" } });
-  fireEvent.press(screen.getByRole("button", { name: "January, 9 days. Choose month" }));
-  fireEvent.press(screen.getByRole("radio", { name: "February, 9 days" }));
+  await fireEvent(chart, "accessibilityAction", { nativeEvent: { actionName: "increment" } });
+  await fireEvent.press(screen.getByRole("button", { name: "January, 9 days. Choose month" }));
+  await fireEvent.press(screen.getByRole("radio", { name: "February, 9 days" }));
   expect(screen.getByRole("button", { name: "February, 9 days. Choose month" })).toBeTruthy();
 });
-test("tag chart calculates association shares and legend toggles independent selected states", () => {
+test("tag chart calculates association shares and legend toggles independent selected states", async () => {
   const tags = [{ name: "Powder", count: 3 }, { name: "Touring", count: 1 }];
   expect(tagSegments(tags).map((tag) => tag.percentage)).toEqual([75, 25]);
   expect(tagSegments([])).toEqual([]);
-  const screen = render(<TagDonut tags={tags} />);
+  const screen = await render(<TagDonut tags={tags} />);
   const powder = screen.getByRole("button", { name: "Powder, 3 days, 75%" });
-  fireEvent.press(powder);
+  await fireEvent.press(powder);
   expect(screen.getByRole("button", { name: "Powder, 3 days, 75%", selected: true })).toBeTruthy();
-  fireEvent.press(powder);
+  await fireEvent.press(powder);
   expect(screen.getByRole("button", { name: "Powder, 3 days, 75%", selected: false })).toBeTruthy();
 });
 test("only valid provided resort locations reach the native map; zero coordinates remain valid", () => {
@@ -53,22 +52,22 @@ test("only valid provided resort locations reach the native map; zero coordinate
   expect(mappedResorts(resorts).map((resort) => resort.name)).toEqual(["Valid"]);
 });
 
-test("removing a selected tag through a refresh restores surviving slice visibility", () => {
-  const screen = render(<TagDonut tags={[{ name: "Powder", count: 3 }, { name: "Touring", count: 1 }]} />);
-  fireEvent.press(screen.getByRole("button", { name: "Touring, 1 day, 25%" }));
-  screen.rerender(<TagDonut tags={[{ name: "Powder", count: 3 }]} />);
-  expect(screen.UNSAFE_getAllByType(Circle).find((circle) => circle.props.r === 61)!.props.opacity).toBe(1);
+test("removing a selected tag through a refresh restores surviving slice visibility", async () => {
+  const screen = await render(<TagDonut tags={[{ name: "Powder", count: 3 }, { name: "Touring", count: 1 }]} />);
+  await fireEvent.press(screen.getByRole("button", { name: "Touring, 1 day, 25%" }));
+  await screen.rerender(<TagDonut tags={[{ name: "Powder", count: 3 }]} />);
+  expect(screen.getByTestId("tag-slice-Powder").props.opacity).toBe(1);
   expect(screen.getByRole("button", { name: "Powder, 3 days, 100%", selected: false })).toBeTruthy();
 });
 
-test("map selection keeps the same resort across reorder and falls back when it is removed", () => {
+test("map selection keeps the same resort across reorder and falls back when it is removed", async () => {
   const first = { name: "Sölden", latitude: 46.9, longitude: 11, daysSkied: 2 };
   const last = { name: "Hintertux", latitude: 47.1, longitude: 11.6, daysSkied: 1 };
-  const screen = render(<ResortMapCard resorts={[first, last]} />);
-  fireEvent.press(screen.getByLabelText("Select last resort"));
+  const screen = await render(<ResortMapCard resorts={[first, last]} />);
+  await fireEvent.press(screen.getByLabelText("Select last resort"));
   expect(screen.getByText(last.name)).toBeTruthy();
-  screen.rerender(<ResortMapCard resorts={[last, first]} />);
+  await screen.rerender(<ResortMapCard resorts={[last, first]} />);
   expect(screen.getByText(last.name)).toBeTruthy();
-  screen.rerender(<ResortMapCard resorts={[first]} />);
+  await screen.rerender(<ResortMapCard resorts={[first]} />);
   expect(screen.getByText(first.name)).toBeTruthy();
 });

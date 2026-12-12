@@ -12,7 +12,7 @@ lifecycle = WorkerLifecycle.new(
 )
 app WorkerHttpApp.new(lifecycle: lifecycle, token: ENV.fetch("WORKER_WAKE_TOKEN"))
 
-on_booted do
+after_booted do
   Thread.new do
     loop do
       sleep 5

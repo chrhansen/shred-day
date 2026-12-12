@@ -4,7 +4,7 @@ read_when: Developing or configuring the Shred.Day Expo app
 
 # Shred.Day for iPhone
 
-Independent npm project using Expo SDK 57, React Native 0.86, TypeScript, Expo Router and TanStack Query. Uses the existing Rails accounts, data and API. Native screens cover login/signup, season lists/calendars, day editing, photos, stats/maps, equipment, tags, profile settings, sharing and account deletion.
+Independent npm project using Expo SDK 58, React Native 0.88, TypeScript, Expo Router and TanStack Query. Uses the existing Rails accounts, data and API. Native screens cover login/signup, season lists/calendars, day editing, photos, stats/maps, equipment, tags, profile settings, sharing and account deletion.
 
 ## Offline journal
 
@@ -28,7 +28,7 @@ See [the changelog](CHANGELOG.md) and [the device gate](RELEASE.md#device-and-be
 
 ## Run locally
 
-Use asdf Node 24.21.0. CocoaPods uses asdf Ruby 3.4.2 on Christian's Mac.
+Use asdf Node 24.24.0 and Ruby 3.4.13 for CocoaPods.
 
 ```sh
 cd mobile
@@ -41,9 +41,9 @@ Start the Rails API separately after installing gems and running `bin/rails db:m
 
 Google Sign-In requires a development build; Expo Go does not include its native module. `npm start` runs Metro after that build exists. Native `ios/` and `android/` directories are generated and ignored: change `app.config.ts`/plugins, then rerun prebuild rather than editing native files.
 
-SDK 57 on Xcode 27 uses `expo-build-properties` with `ios.enableSceneSupport: true`. The app targets iOS 16.4+ and iPhone portrait layouts. Existing branding is reused; Expo generates an opaque App Store icon.
+Expo SDK 58 includes the UIKit scene lifecycle required by Xcode 27. The app targets iOS 16.4+ and iPhone portrait layouts. Expo generates an opaque App Store icon from the existing artwork.
 
-SDK 57 vendors React Navigation inside Expo Router. Import navigation helpers from `expo-router` or `expo-router/react-navigation`, rather than external `@react-navigation/*` packages. Calendar week order uses `expo-localization.getCalendars()` and respects the iOS calendar setting; an Intl/Sunday fallback covers environments without a reported first weekday.
+SDK 58 vendors React Navigation inside Expo Router. Import navigation helpers from `expo-router` or `expo-router/react-navigation`, rather than external `@react-navigation/*` packages. Calendar week order uses `expo-localization.getCalendars()` and respects the iOS calendar setting; an Intl/Sunday fallback covers environments without a reported first weekday.
 
 ## Configuration
 

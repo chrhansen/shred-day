@@ -12,6 +12,7 @@ const config: ExpoConfig = {
   icon: "./assets/icon.png",
   ios: {
     bundleIdentifier: bundleId,
+    deploymentTarget: "16.4",
     supportsTablet: false,
     usesAppleSignIn: true,
     infoPlist: {
@@ -39,10 +40,6 @@ const config: ExpoConfig = {
         cameraPermission: "Take a photo for your ski-day log.",
         microphonePermission: false,
       },
-    ],
-    [
-      "expo-build-properties",
-      { ios: { deploymentTarget: "16.4", enableSceneSupport: true } },
     ],
     [
       "expo-splash-screen",

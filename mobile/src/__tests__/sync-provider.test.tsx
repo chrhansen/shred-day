@@ -29,28 +29,28 @@ beforeEach(() => {
 });
 afterEach(() => { client.clear(); jest.useRealTimers(); jest.restoreAllMocks(); });
 function Journal() { return <Text testID="journal-layout" onLayout={useJournalLayout().onLayout}>Journal</Text>; }
-const mount = (layout = true) => { const view = render(<QueryClientProvider client={client}><SyncProvider><Journal /></SyncProvider></QueryClientProvider>);
-  if (layout) fireEvent(view.getByTestId("journal-layout"), "layout");
+const mount = async (layout = true) => { const view = await render(<QueryClientProvider client={client}><SyncProvider><Journal /></SyncProvider></QueryClientProvider>);
+  if (layout) await fireEvent(view.getByTestId("journal-layout"), "layout");
   return view;
 };
 
 test("reconnection wakes the durable upload queue", async () => {
-  const view = mount(); await act(async () => {});
+  const view = await mount(); await act(async () => {});
   const initial = (offline.sync as jest.Mock).mock.calls.length;
   await act(async () => { networkChanged({ isConnected: true }); });
   expect((offline.sync as jest.Mock).mock.calls.length).toBeGreaterThan(initial);
   expect(cacheJournal).toHaveBeenCalledWith(client, "usr_1", [0, -1]);
-  view.unmount(); expect(mockWake).toBeUndefined();
+  await view.unmount(); expect(mockWake).toBeUndefined();
 });
 test("returning to the foreground syncs without waiting for the retry timer", async () => {
-  mount(); await act(async () => {});
+  await mount(); await act(async () => {});
   const initial = (offline.sync as jest.Mock).mock.calls.length;
   await act(async () => { appChanged("active"); });
   expect((offline.sync as jest.Mock).mock.calls.length).toBeGreaterThan(initial);
 });
 test("temporary failures back off and retry without removing queued work", async () => {
   (offline.sync as jest.Mock).mockRejectedValueOnce(new Error("No connection"));
-  mount(); await act(async () => {});
+  await mount(); await act(async () => {});
   expect(offline.sync).toHaveBeenCalledTimes(1);
   await act(async () => { jest.advanceTimersByTime(4999); });
   expect(offline.sync).toHaveBeenCalledTimes(1);
@@ -60,17 +60,17 @@ test("temporary failures back off and retry without removing queued work", async
 test("a stale initial connectivity result cannot overwrite a newer reconnect event", async () => {
   let finish!: (state: { isConnected: boolean; isInternetReachable: boolean }) => void;
   (Network.getNetworkStateAsync as jest.Mock).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
-  mount(); await act(async () => {});
+  await mount(); await act(async () => {});
   await act(async () => { networkChanged({ isConnected: true }); });
   await act(async () => { finish({ isConnected: false, isInternetReachable: false }); });
   expect(offline.setOnline).toHaveBeenLastCalledWith(true);
 });
 
 test("launch waits for journal layout before contacting the server", async () => {
-  const view = mount(false);
+  const view = await mount(false);
   await act(async () => {});
   expect(cacheJournal).not.toHaveBeenCalled();
   expect(mockRefresh).not.toHaveBeenCalled();
-  fireEvent(view.getByTestId("journal-layout"), "layout");
+  await fireEvent(view.getByTestId("journal-layout"), "layout");
   await waitFor(() => expect(cacheJournal).toHaveBeenCalled());
 });

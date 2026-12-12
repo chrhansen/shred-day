@@ -31,23 +31,24 @@ beforeEach(() => {
   (shred.tags as jest.Mock).mockResolvedValue([tag]);
   (shred.days as jest.Mock).mockImplementation(async (season) => [{ id: "day_" + season, ski_names: [ski.name], tag_names: [tag.name] }]);
 });
-function gear() {
+async function gear() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  return { client, ...render(<QueryClientProvider client={client}><GearScreen /></QueryClientProvider>) };
+  const view = await render(<QueryClientProvider client={client}><GearScreen /></QueryClientProvider>);
+  return { ...view, client };
 }
 test("usage is counted across available seasons and failed renames preserve the row", async () => {
   let choose!: (index: number) => void;
   const actions = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation((_, callback) => { choose = callback; });
   (shred.renameSki as jest.Mock).mockRejectedValue(new Error("Private failure detail"));
-  const view = gear();
+  const view = await gear();
   await view.findByText("2 days");
-  fireEvent.press(view.getByLabelText("Actions for Atomic Bent 100"));
-  act(() => choose(1));
+  await fireEvent.press(view.getByLabelText("Actions for Atomic Bent 100"));
+  await act(() => choose(1));
   await view.findByLabelText("Ski name");
-  fireEvent.changeText(view.getByLabelText("Ski name"), "Renamed ski");
-  fireEvent.press(view.getByText("Save"));
+  await fireEvent.changeText(view.getByLabelText("Ski name"), "Renamed ski");
+  await fireEvent.press(view.getByText("Save"));
   await view.findByText("Couldn't rename this ski. Your original name is unchanged. Try again.");
-  fireEvent.press(view.getByText("Cancel"));
+  await fireEvent.press(view.getByText("Cancel"));
   expect(view.getByText("Atomic Bent 100")).toBeTruthy();
   expect(view.queryByText("Renamed ski")).toBeNull();
   expect(view.queryByText("Private failure detail")).toBeNull();
@@ -59,13 +60,13 @@ test("tag actions omit unsupported rename and a rejected deletion keeps the tag"
   const actions = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation((_, callback) => { choose = callback; });
   const prompt = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   (shred.deleteNamed as jest.Mock).mockRejectedValue(new ApiError("Cannot delete used tag", 422));
-  const view = gear();
+  const view = await gear();
   await view.findByText("2 days");
-  fireEvent.press(view.getByLabelText("Actions for Powder"));
+  await fireEvent.press(view.getByLabelText("Actions for Powder"));
   expect(actions.mock.calls[0][0].options).toEqual(["Cancel", "Delete"]);
-  act(() => choose(1));
+  await act(() => choose(1));
   expect(prompt.mock.calls[0][1]).toContain("2 logged days");
-  act(() => prompt.mock.calls[0][2]!.find((button) => button.text === "Delete")!.onPress!());
+  await act(() => prompt.mock.calls[0][2]!.find((button) => button.text === "Delete")!.onPress!());
   await waitFor(() => expect(prompt).toHaveBeenCalledWith("Couldn't delete this tag", expect.stringContaining("still used"), expect.any(Array)));
   expect(view.getByText("Powder")).toBeTruthy();
   expect(mockToast).not.toHaveBeenCalled();
@@ -75,11 +76,11 @@ test("tag actions omit unsupported rename and a rejected deletion keeps the tag"
 test("confirmed gear creation unlocks the form before its background queries complete", async () => {
   const item = { id: "ski_created", name: "Völkl Mantra" };
   (shred.createNamed as jest.Mock).mockResolvedValue(item);
-  const view = gear();
+  const view = await gear();
   await view.findByText(ski.name);
   jest.spyOn(view.client, "invalidateQueries").mockReturnValue(new Promise(() => {}));
-  fireEvent.changeText(view.getByLabelText("New ski"), item.name);
-  fireEvent.press(view.getByText("Add"));
+  await fireEvent.changeText(view.getByLabelText("New ski"), item.name);
+  await fireEvent.press(view.getByText("Add"));
   await waitFor(() => expect(mockToast).toHaveBeenCalledWith(item.name + " added"));
   expect(view.getByLabelText("New ski").props.editable).toBe(true);
   expect(view.getByText(item.name)).toBeTruthy();

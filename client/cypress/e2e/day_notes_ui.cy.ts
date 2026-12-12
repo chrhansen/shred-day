@@ -17,16 +17,16 @@ describe('Day notes UI', () => {
 
     cy.request({
       method: 'POST',
-      url: `${Cypress.env('apiUrl')}/api/v1/sessions`,
+      url: `${Cypress.expose('apiUrl')}/api/v1/sessions`,
       body: { email: userEmail, password: PASSWORD },
     }).its('status').should('eq', 200);
 
-    cy.request(`${Cypress.env('apiUrl')}/api/v1/resorts?query=${encodeURIComponent(RESORT_NAME)}`).then((response) => {
+    cy.request(`${Cypress.expose('apiUrl')}/api/v1/resorts?query=${encodeURIComponent(RESORT_NAME)}`).then((response) => {
       expect(response.body.length).to.be.greaterThan(0);
       cy.wrap(response.body[0].id).as('resortId');
     });
 
-    cy.request('POST', `${Cypress.env('apiUrl')}/api/v1/skis`, { ski: { name: skiName } }).then((response) => {
+    cy.request('POST', `${Cypress.expose('apiUrl')}/api/v1/skis`, { ski: { name: skiName } }).then((response) => {
       cy.wrap(response.body.id).as('skiId');
       cy.wrap(response.body.name).as('skiName');
     });
@@ -82,7 +82,7 @@ describe('Day notes UI', () => {
 
     cy.get('@resortId').then((resortId) => {
       cy.get('@skiId').then((skiId) => {
-        cy.request('POST', `${Cypress.env('apiUrl')}/api/v1/days`, {
+        cy.request('POST', `${Cypress.expose('apiUrl')}/api/v1/days`, {
           day: {
             date: currentSeasonDate(),
             resort_id: String(resortId),

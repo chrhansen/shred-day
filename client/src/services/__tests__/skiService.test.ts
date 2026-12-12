@@ -42,7 +42,7 @@ jest.mock('../skiService', () => {
       if (e instanceof Error) {
         throw e;
       }
-      throw new Error(`Request failed with status ${response.status}`);
+      throw Object.assign(new Error(`Request failed with status ${response.status}`), { cause: e });
     }
   }
 
