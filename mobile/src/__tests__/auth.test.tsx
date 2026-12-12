@@ -75,7 +75,7 @@ test("restores a valid secure session and loads its account", async () => {
   (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(
     JSON.stringify(session),
   );
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.user?.email).toBe(account.email));
   expect(api.token).toBe(session.token);
   expect(JSON.parse((SecureStore.setItemAsync as jest.Mock).mock.calls[0][1]).identity.id).toBe(account.id);
@@ -85,7 +85,7 @@ test("cached journals open before account validation finishes on a slow connecti
   (offline.activate as jest.Mock).mockResolvedValue(account);
   const pending = deferred<typeof account>();
   (shred.account as jest.Mock).mockReturnValue(pending.promise);
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.ready).toBe(true));
   expect(result.current.user).toEqual(account);
   expect(shred.account).not.toHaveBeenCalled();
@@ -95,7 +95,7 @@ test("an offline account refresh preserves the cached signed-in journal", async 
   (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(JSON.stringify({ ...session, identity: account }));
   (offline.activate as jest.Mock).mockResolvedValue(account);
   (shred.account as jest.Mock).mockRejectedValue(new Error("Offline"));
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.ready).toBe(true));
   expect(result.current.user).toEqual(account);
   expect(result.current.error).toBeNull();
@@ -103,11 +103,11 @@ test("an offline account refresh preserves the cached signed-in journal", async 
 });
 test("account deletion retains its cleanup owner even when a late 401 clears the session", async () => {
   (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(JSON.stringify({ ...session, identity: account }));
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.user).toBeTruthy());
   const confirmDeletion = result.current.markAccountDeleted;
   await act(async () => { api.onUnauthorized?.(); });
-  act(() => confirmDeletion());
+  await act(() => confirmDeletion());
   expect(result.current.user).toBeNull();
   expect(result.current.deletedOwner).toBe(account.id);
 });
@@ -115,7 +115,7 @@ test("expired credentials are discarded", async () => {
   (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(
     JSON.stringify({ ...session, expires_at: "2020-01-01" }),
   );
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.ready).toBe(true));
   expect(result.current.user).toBeNull();
   expect(SecureStore.deleteItemAsync).toHaveBeenCalled();
@@ -128,7 +128,7 @@ test("a temporary connection failure preserves credentials for retry", async () 
   (shred.account as jest.Mock).mockRejectedValueOnce(
     new Error("Network unavailable"),
   );
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.error).toBe("Could not reach Shred.Day. Check your connection and try again."));
   expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
   await act(async () => {
@@ -143,7 +143,7 @@ test("a revoked session removes stored credentials", async () => {
   (shred.account as jest.Mock).mockRejectedValueOnce(
     new ApiError("Expired", 401),
   );
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.ready).toBe(true));
   expect(result.current.user).toBeNull();
   expect(api.token).toBeNull();
@@ -154,7 +154,7 @@ test("logout clears secure credentials and cached account data even offline", as
     JSON.stringify(session),
   );
   (global.fetch as jest.Mock).mockRejectedValueOnce(new Error("Offline"));
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.user?.email).toBe(account.email));
   await act(async () => {
     await result.current.logout();
@@ -165,7 +165,7 @@ test("logout clears secure credentials and cached account data even offline", as
 });
 test("new sessions are stored with device-only keychain access", async () => {
   (shred.signIn as jest.Mock).mockResolvedValue(session);
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.ready).toBe(true));
   await act(async () => {
     await result.current.passwordLogin(account.email, "password");
@@ -180,7 +180,7 @@ test("new sessions are stored with device-only keychain access", async () => {
 });
 test("email signup waits for confirmation without storing or loading an authenticated account", async () => {
   (shred.signUp as jest.Mock).mockResolvedValue({ confirmation_required: true, message: "Check your email." });
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.ready).toBe(true));
   await act(async () => { await result.current.registerEmail(account.email); });
   expect(shred.signUp).toHaveBeenCalledWith(account.email);
@@ -193,7 +193,7 @@ test("email signup waits for confirmation without storing or loading an authenti
 });
 test("an unconfirmed password rejection never becomes an authenticated session", async () => {
   (shred.signIn as jest.Mock).mockRejectedValue(new ApiError("Confirm your email.", 403, "email_confirmation_required"));
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.ready).toBe(true));
   await act(async () => { await expect(result.current.passwordLogin(account.email, "password")).rejects.toMatchObject({ code: "email_confirmation_required" }); });
   expect(result.current.user).toBeNull();
@@ -203,7 +203,7 @@ test("an unconfirmed password rejection never becomes an authenticated session",
 test("an existing password session that needs confirmation loses access and offers email recovery", async () => {
   (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(JSON.stringify({ ...session, identity: account }));
   (shred.account as jest.Mock).mockRejectedValue(new ApiError("Confirm your email.", 401, "email_confirmation_required"));
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.ready).toBe(true));
   await act(async () => { api.onUnauthorized?.("email_confirmation_required"); });
   expect(result.current.emailConfirmationRequired).toBe(true);
@@ -215,13 +215,13 @@ test("an existing password session that needs confirmation loses access and offe
 
 test("an expired session keeps a non-authenticating identity for the recovery screen", async () => {
   (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(JSON.stringify({ ...session, expires_at: "2020-01-01", identity: account }));
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.ready).toBe(true));
   expect(result.current.expired).toBe(true);
   expect(result.current.expiredIdentity?.email).toBe(account.email);
   expect(api.token).toBeNull();
   expect(shred.account).not.toHaveBeenCalled();
-  act(() => result.current.resetExpired());
+  await act(() => result.current.resetExpired());
   expect(result.current.expiredIdentity).toBeNull();
 });
 
@@ -229,7 +229,7 @@ test("linking a provider preserves the preexisting reauthentication method", asy
   (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(JSON.stringify(session));
   (providerProof as jest.Mock).mockResolvedValue({ provider: "apple", identity_token: "provider-proof" });
   (shred.providerSignIn as jest.Mock).mockResolvedValue({ ...session, token: "linked-session", authentication_method: "apple" });
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.user?.id).toBe(account.id));
   await act(async () => { await result.current.socialLogin("apple", true); });
   expect(result.current.confirmedMethods).toEqual(["password", "apple"]);
@@ -244,7 +244,7 @@ test("reauthentication rejects a different provider account without switching th
     json: async () => ({ ...account, id: "usr_other" }) } as Response)
     .mockResolvedValueOnce({ ok: true, status: 204 } as Response);
   try {
-    const { result } = mount();
+    const { result } = await mount();
     await waitFor(() => expect(result.current.user?.id).toBe(account.id));
     (SecureStore.setItemAsync as jest.Mock).mockClear();
     await act(async () => { await expect(result.current.reauthenticate()).rejects.toThrow("Use the sign-in connected to this account."); });
@@ -261,10 +261,10 @@ test("a slow older login cannot replace a newer account and its unused session i
   (shred.signIn as jest.Mock).mockImplementationOnce(() => response.promise).mockResolvedValueOnce(otherSession);
   const fetchMock = mockSessionAccounts();
   try {
-    const { result } = mount();
+    const { result } = await mount();
     await waitFor(() => expect(result.current.ready).toBe(true));
     let older!: Promise<unknown>;
-    act(() => { older = result.current.passwordLogin(account.email, "password").catch(cause => cause); });
+    await act(() => { older = result.current.passwordLogin(account.email, "password").catch(cause => cause); });
     await act(async () => { await result.current.passwordLogin(otherAccount.email, "password"); });
     expect(result.current.user?.id).toBe(otherAccount.id);
     await act(async () => { response.resolve(session); await older; });
@@ -284,10 +284,10 @@ test("a late logout response cannot clear a newer login", async () => {
   const fetchMock = mockSessionAccounts();
   fetchMock.mockImplementationOnce(() => response.promise);
   try {
-    const { result } = mount();
+    const { result } = await mount();
     await waitFor(() => expect(result.current.user?.id).toBe(account.id));
     let logout!: Promise<void>;
-    act(() => { logout = result.current.logout(); });
+    await act(() => { logout = result.current.logout(); });
     await act(async () => { await result.current.passwordLogin(otherAccount.email, "password"); });
     await act(async () => { response.resolve({ ok: true, status: 204 } as Response); await logout; });
     expect(result.current.user?.id).toBe(otherAccount.id);
@@ -307,10 +307,10 @@ test("an in-flight credential write finishes before the newer account is persist
   (shred.signIn as jest.Mock).mockResolvedValueOnce(session).mockResolvedValueOnce(otherSession);
   const fetchMock = mockSessionAccounts();
   try {
-    const { result } = mount();
+    const { result } = await mount();
     await waitFor(() => expect(result.current.ready).toBe(true));
     let older!: Promise<unknown>, newer!: Promise<void>;
-    act(() => { older = result.current.passwordLogin(account.email, "password").catch(cause => cause); });
+    await act(() => { older = result.current.passwordLogin(account.email, "password").catch(cause => cause); });
     await waitFor(() => expect(SecureStore.setItemAsync).toHaveBeenCalledTimes(1));
     await act(async () => { newer = result.current.passwordLogin(otherAccount.email, "password"); });
     await act(async () => { firstWrite.resolve(); await Promise.all([older, newer]); });
@@ -325,10 +325,10 @@ test("a stale provider proof cannot link into the newer account", async () => {
   const proof = deferred<{ provider: "apple"; identity_token: string }>();
   (providerProof as jest.Mock).mockImplementationOnce(() => proof.promise);
   (shred.signIn as jest.Mock).mockResolvedValue(otherSession);
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.user?.id).toBe(account.id));
   let linking!: Promise<unknown>;
-  act(() => { linking = result.current.socialLogin("apple", true).catch(cause => cause); });
+  await act(() => { linking = result.current.socialLogin("apple", true).catch(cause => cause); });
   await act(async () => { await result.current.passwordLogin(otherAccount.email, "password"); });
   let failure: unknown;
   await act(async () => { proof.resolve({ provider: "apple", identity_token: "proof" }); failure = await linking; });
@@ -343,7 +343,7 @@ test("same-account reauthentication establishes fresh proof and preserves linked
     reauthentication_method: "password", confirmed_methods: ["password", "apple"] }));
   const refreshed = { ...session, token: "reauthenticated-session" };
   (shred.signIn as jest.Mock).mockResolvedValue(refreshed);
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.user?.id).toBe(account.id));
   await act(async () => { await result.current.reauthenticate("password"); });
   expect(shred.signIn).toHaveBeenCalledWith(account.email, "password");
@@ -362,12 +362,12 @@ test("logout deletes an in-flight old credential instead of allowing it to reapp
   });
   (SecureStore.deleteItemAsync as jest.Mock).mockImplementation(async () => { saved = null; });
   (shred.signIn as jest.Mock).mockResolvedValue(session);
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.ready).toBe(true));
   let login!: Promise<unknown>, logout!: Promise<void>;
-  act(() => { login = result.current.passwordLogin(account.email, "password").catch(cause => cause); });
+  await act(() => { login = result.current.passwordLogin(account.email, "password").catch(cause => cause); });
   await waitFor(() => expect(SecureStore.setItemAsync).toHaveBeenCalledTimes(1));
-  act(() => { logout = result.current.logout(); });
+  await act(() => { logout = result.current.logout(); });
   await act(async () => { firstWrite.resolve(); await Promise.all([login, logout]); });
   expect(saved).toBeNull();
   expect(result.current.user).toBeNull();
@@ -382,10 +382,10 @@ test("a pending keychain deletion completes before a newer login writes its cred
   (SecureStore.deleteItemAsync as jest.Mock).mockImplementationOnce(async () => { await deletion.promise; saved = null; });
   (SecureStore.setItemAsync as jest.Mock).mockImplementation(async (_key, value) => { saved = JSON.parse(value); });
   (shred.signIn as jest.Mock).mockResolvedValue(otherSession);
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.user?.id).toBe(account.id));
   let logout!: Promise<void>, login!: Promise<void>;
-  act(() => { logout = result.current.logout(); });
+  await act(() => { logout = result.current.logout(); });
   await waitFor(() => expect(SecureStore.deleteItemAsync).toHaveBeenCalledTimes(1));
   await act(async () => { login = result.current.passwordLogin(otherAccount.email, "password"); });
   await act(async () => { deletion.resolve(); await Promise.all([logout, login]); });
@@ -397,7 +397,7 @@ test("a pending keychain deletion completes before a newer login writes its cred
 test("a failed credential write does not block a later successful login", async () => {
   (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(new Error("Keychain unavailable"));
   (shred.signIn as jest.Mock).mockResolvedValueOnce(session).mockResolvedValueOnce(otherSession);
-  const { result } = mount();
+  const { result } = await mount();
   await waitFor(() => expect(result.current.ready).toBe(true));
   await act(async () => { await expect(result.current.passwordLogin(account.email, "password")).rejects.toThrow("Keychain unavailable"); });
   expect(api.token).toBeNull();

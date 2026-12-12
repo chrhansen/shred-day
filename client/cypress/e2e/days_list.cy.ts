@@ -60,12 +60,12 @@ describe('Ski Days List Page', () => {
     // --- Log in ---
     cy.request({
       method: 'POST',
-      url: `${Cypress.env('apiUrl')}/api/v1/sessions`,
+      url: `${Cypress.expose('apiUrl')}/api/v1/sessions`,
       body: { email: userEmail, password: PASSWORD }
     }).its('status').should('eq', 200); // Ensure login succeeded
 
     // 1b. Fetch default tags for later use
-    cy.request(`${Cypress.env('apiUrl')}/api/v1/tags`).then((response) => {
+    cy.request(`${Cypress.expose('apiUrl')}/api/v1/tags`).then((response) => {
       const tags = response.body;
       const friendsTag = tags.find((tag: { name: string }) => tag.name === 'With Friends');
       const trainingTag = tags.find((tag: { name: string }) => tag.name === 'Training');
@@ -79,7 +79,7 @@ describe('Ski Days List Page', () => {
 
     // 1. Find Resort
     const resortToFind = "Bergeralm";
-    cy.request(`${Cypress.env('apiUrl')}/api/v1/resorts?query=${encodeURIComponent(resortToFind)}`)
+    cy.request(`${Cypress.expose('apiUrl')}/api/v1/resorts?query=${encodeURIComponent(resortToFind)}`)
       .then((response) => {
         expect(response.body.length, `Seeded resort \"${resortToFind}\" not found`).to.be.at.least(1);
         cy.wrap(response.body[0].id).as('resortId');
@@ -87,24 +87,24 @@ describe('Ski Days List Page', () => {
       });
 
     // 2. Create Ski A
-    cy.request('POST', `${Cypress.env('apiUrl')}/api/v1/skis`, { ski: { name: SKI_A_NAME } })
+    cy.request('POST', `${Cypress.expose('apiUrl')}/api/v1/skis`, { ski: { name: SKI_A_NAME } })
       .its('body.id').as('skiAId');
 
     // 3. Create Ski B
-    cy.request('POST', `${Cypress.env('apiUrl')}/api/v1/skis`, { ski: { name: SKI_B_NAME } })
+    cy.request('POST', `${Cypress.expose('apiUrl')}/api/v1/skis`, { ski: { name: SKI_B_NAME } })
       .its('body.id').as('skiBId');
 
     // 4. Create Days
     cy.get('@resortId').then(resortId => {
       cy.get('@skiAId').then(skiAId => {
         cy.get('@withFriendsTagId').then(labelId => {
-          cy.request('POST', `${Cypress.env('apiUrl')}/api/v1/days`, { day: { date: DAY1_DATE, resort_id: resortId, ski_ids: [skiAId], tag_ids: [labelId] } })
+          cy.request('POST', `${Cypress.expose('apiUrl')}/api/v1/days`, { day: { date: DAY1_DATE, resort_id: resortId, ski_ids: [skiAId], tag_ids: [labelId] } })
             .its('body.id').as('day1Id');
         });
       });
       cy.get('@skiBId').then(skiBId => {
         cy.get('@trainingTagId').then(labelId => {
-          cy.request('POST', `${Cypress.env('apiUrl')}/api/v1/days`, { day: { date: DAY2_DATE, resort_id: resortId, ski_ids: [skiBId], tag_ids: [labelId] } })
+          cy.request('POST', `${Cypress.expose('apiUrl')}/api/v1/days`, { day: { date: DAY2_DATE, resort_id: resortId, ski_ids: [skiBId], tag_ids: [labelId] } })
             .its('body.id').as('day2Id');
         });
       });
@@ -284,14 +284,14 @@ describe('Season Dropdown Functionality', () => {
     // Log in
     cy.request({
       method: 'POST',
-      url: `${Cypress.env('apiUrl')}/api/v1/sessions`,
+      url: `${Cypress.expose('apiUrl')}/api/v1/sessions`,
       body: { email: testUserEmail, password: PASSWORD },
     }).its('status').should('eq', 200);
 
     // Update user's season_start_day to custom one
     cy.request({
       method: 'PATCH',
-      url: `${Cypress.env('apiUrl')}/api/v1/account`,
+      url: `${Cypress.expose('apiUrl')}/api/v1/account`,
       body: { user: { season_start_day: CUSTOM_SEASON_START_DAY } },
     }).its('status').should('eq', 200);
 
@@ -314,12 +314,12 @@ describe('Season Dropdown Functionality', () => {
     // Setup common data (resort, ski)
     // Query for an existing resort instead of trying to create one
     const resortToFind = "Axamer Lizum";
-    cy.request(`${Cypress.env('apiUrl')}/api/v1/resorts?query=${encodeURIComponent(resortToFind)}`)
+    cy.request(`${Cypress.expose('apiUrl')}/api/v1/resorts?query=${encodeURIComponent(resortToFind)}`)
       .then((response) => {
         expect(response.body.length, `Seeded resort "${resortToFind}" not found`).to.be.at.least(1);
         resortId = response.body[0].id;
       });
-    cy.request('POST', `${Cypress.env('apiUrl')}/api/v1/skis`, { ski: { name: "SeasonTestSki" } }).then(res => skiId = res.body.id);
+    cy.request('POST', `${Cypress.expose('apiUrl')}/api/v1/skis`, { ski: { name: "SeasonTestSki" } }).then(res => skiId = res.body.id);
 
     // Create days in different seasons AFTER all IDs are resolved
     cy.then(() => {

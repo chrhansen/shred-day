@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, Stack, useNavigation } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
@@ -40,7 +40,7 @@ function EditorForm({ id, initialDate, initialDay }: { id?: string; initialDate?
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const owner = useRef(auth.user?.id);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const resortPosition = useRef(0);
   const notesPosition = useRef(0);
   const [form, setForm] = useState<DayForm>(() => {

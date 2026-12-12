@@ -16,12 +16,12 @@ describe('CSV Export Page', () => {
     // Log in via API to establish session
     cy.request({
       method: 'POST',
-      url: `${Cypress.env('apiUrl')}/api/v1/sessions`,
+      url: `${Cypress.expose('apiUrl')}/api/v1/sessions`,
       body: { email: userEmail, password: PASSWORD },
     }).its('status').should('eq', 200);
 
     // 1. Find Resort ID and Name
-    cy.request(`${Cypress.env('apiUrl')}/api/v1/resorts?query=${encodeURIComponent(RESORT_TO_FIND)}`)
+    cy.request(`${Cypress.expose('apiUrl')}/api/v1/resorts?query=${encodeURIComponent(RESORT_TO_FIND)}`)
       .then((response) => {
         expect(response.body.length, `Seeded resort "${RESORT_TO_FIND}" not found`).to.be.at.least(1);
         cy.wrap(response.body[0].id).as('resortId');
@@ -46,9 +46,9 @@ describe('CSV Export Page', () => {
       const lastSeasonDayDate = `${lastSeasonYear}-11-15`;
 
       cy.log(`Creating day for current season: ${currentSeasonDayDate}`);
-      cy.request('POST', `${Cypress.env('apiUrl')}/api/v1/days`, { day: { date: currentSeasonDayDate, resort_id: resortId } });
+      cy.request('POST', `${Cypress.expose('apiUrl')}/api/v1/days`, { day: { date: currentSeasonDayDate, resort_id: resortId } });
       cy.log(`Creating day for last season: ${lastSeasonDayDate}`);
-      cy.request('POST', `${Cypress.env('apiUrl')}/api/v1/days`, { day: { date: lastSeasonDayDate, resort_id: resortId } });
+      cy.request('POST', `${Cypress.expose('apiUrl')}/api/v1/days`, { day: { date: lastSeasonDayDate, resort_id: resortId } });
     });
 
     // Visit root page to ensure session cookies are set in the browser for subsequent cy.visit()

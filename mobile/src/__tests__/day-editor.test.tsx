@@ -1,6 +1,6 @@
 import { Alert } from "react-native";
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
-import { notifyManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { router } from "expo-router";
 import { DayEditor } from "../components/day-editor";
@@ -38,7 +38,6 @@ jest.mock("../components/ui", () => {
 });
 const resort = { id: "resort_1", name: "Sölden", country: "Austria", latitude: null, longitude: null };
 beforeEach(() => {
-  notifyManager.setNotifyFunction((callback) => { act(callback); });
   jest.clearAllMocks();
   mockPhotoState.attachmentsForSave.mockResolvedValue({ photos: [], failed: false });
   (shred.skis as jest.Mock).mockResolvedValue([]);
@@ -47,32 +46,32 @@ beforeEach(() => {
   (shred.days as jest.Mock).mockResolvedValue([]);
   mockRefresh.mockResolvedValue(undefined);
 });
-afterEach(() => notifyManager.setNotifyFunction((callback) => callback()));
-function editor(id?: string) {
+async function editor(id?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
-  return { ...render(<QueryClientProvider client={client}><DayEditor id={id} initialDate="2026-10-04" /></QueryClientProvider>), client };
+  const view = await render(<QueryClientProvider client={client}><DayEditor id={id} initialDate="2026-10-04" /></QueryClientProvider>);
+  return { ...view, client };
 }
 test("missing resort is validated on save without sending a request", async () => {
-  const view = editor();
+  const view = await editor();
   await view.findByLabelText("Sölden");
   expect(view.queryByText("Choose the resort you skied.")).toBeNull();
-  fireEvent.press(view.getByText("Save Day"));
+  await fireEvent.press(view.getByText("Save Day"));
   expect(view.getByText("Choose the resort you skied.")).toBeTruthy();
   expect(shred.saveDay).not.toHaveBeenCalled();
 });
 test("failed save retains edited fields and retries with the same selected date", async () => {
   (shred.saveDay as jest.Mock).mockRejectedValueOnce(new Error("Sensitive server details"))
     .mockResolvedValueOnce({ id: "day_saved", resort, date: "2026-10-04" });
-  const view = editor();
-  fireEvent.press(await view.findByLabelText("Sölden"));
-  fireEvent.changeText(view.getByLabelText("Notes"), "Good turns with friends.");
-  fireEvent.press(view.getByText("Save Day"));
+  const view = await editor();
+  await fireEvent.press(await view.findByLabelText("Sölden"));
+  await fireEvent.changeText(view.getByLabelText("Notes"), "Good turns with friends.");
+  await fireEvent.press(view.getByText("Save Day"));
   await view.findByText("Couldn't save this day on your device. Your changes are still here. Please try again.");
   expect(view.getByLabelText("Notes").props.value).toBe("Good turns with friends.");
   expect(view.queryByText("Sensitive server details")).toBeNull();
   expect(mockCommit).not.toHaveBeenCalled();
   expect(router.replace).not.toHaveBeenCalled();
-  fireEvent.press(view.getByText("Save Day"));
+  await fireEvent.press(view.getByText("Save Day"));
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith({ pathname: "/day/[id]", params: { id: "day_saved" } }));
   expect(shred.saveDay).toHaveBeenLastCalledWith(expect.objectContaining({ date: "2026-10-04", resort_id: resort.id, notes: "Good turns with friends." }), undefined, expect.objectContaining({ resort }));
   expect(mockCommit).toHaveBeenCalledTimes(1);
@@ -82,11 +81,11 @@ test("Save Day accepts the tap during local staging and preserves all selected p
   let finish!: (value: unknown) => void;
   mockPhotoState.attachmentsForSave.mockReturnValue(new Promise(resolve => { finish = resolve; }));
   (shred.saveDay as jest.Mock).mockResolvedValue({ id: "local_day", sync_state: "pending" });
-  const view = editor();
-  fireEvent.press(await view.findByLabelText("Sölden"));
-  fireEvent.changeText(view.getByLabelText("Notes"), "a".repeat(501));
+  const view = await editor();
+  await fireEvent.press(await view.findByLabelText("Sölden"));
+  await fireEvent.changeText(view.getByLabelText("Notes"), "a".repeat(501));
   expect(view.getByLabelText("Notes").props.value).toHaveLength(500);
-  fireEvent.press(view.getByText("Save Day"));
+  await fireEvent.press(view.getByText("Save Day"));
   expect(mockPhotoState.attachmentsForSave).toHaveBeenCalledTimes(1);
   const photo = { id: "local_photo_test", filename: "ski.heic", preview_url: "file:///ski.heic", full_url: "file:///ski.heic" };
   await act(async () => { finish({ photos: [photo], failed: false }); });
@@ -95,8 +94,8 @@ test("Save Day accepts the tap during local staging and preserves all selected p
 });
 test("dirty navigation requires explicit discard before dispatching the original action", async () => {
   const prompt = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-  const view = editor();
-  fireEvent.changeText(view.getByLabelText("Notes"), "Unfinished notes");
+  const view = await editor();
+  await fireEvent.changeText(view.getByLabelText("Notes"), "Unfinished notes");
   const [blocked, callback] = (usePreventRemove as jest.Mock).mock.calls.at(-1);
   expect(blocked).toBe(true);
   const action = { type: "GO_BACK" };
@@ -112,15 +111,15 @@ test("editing hydrates once and a background refresh cannot overwrite unsaved no
   const saved = { id: "day_edit", date: "2026-10-04", resort, skis: [], tags: [], photos: [],
     notes: "Original notes", day_number: 1, shared_at: null };
   (shred.day as jest.Mock).mockResolvedValue(saved);
-  const view = editor(saved.id);
+  const view = await editor(saved.id);
   await waitFor(() => expect(view.getByLabelText("Notes").props.value).toBe("Original notes"));
   expect((usePreventRemove as jest.Mock).mock.calls.at(-1)[0]).toBe(false);
-  fireEvent.changeText(view.getByLabelText("Notes"), "My unfinished draft");
-  act(() => view.client.setQueryData(["day", saved.id, "user_demo"], { ...saved, notes: "Background refresh" }));
+  await fireEvent.changeText(view.getByLabelText("Notes"), "My unfinished draft");
+  await act(() => view.client.setQueryData(["day", saved.id, "user_demo"], { ...saved, notes: "Background refresh" }));
   expect(view.getByLabelText("Notes").props.value).toBe("My unfinished draft");
   expect((usePreventRemove as jest.Mock).mock.calls.at(-1)[0]).toBe(true);
   (shred.saveDay as jest.Mock).mockResolvedValue(saved);
-  fireEvent.press(view.getByText("Update Day"));
+  await fireEvent.press(view.getByText("Update Day"));
   await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/day/[id]", params: { id: saved.id } }));
   expect(router.replace).not.toHaveBeenCalled();
 });

@@ -49,7 +49,7 @@ describe('Create and Edit a Ski Day', () => {
     // Log in via API
     cy.request({
       method: 'POST',
-      url: `${Cypress.env('apiUrl')}/api/v1/sessions`,
+      url: `${Cypress.expose('apiUrl')}/api/v1/sessions`,
       body: { email: userEmail, password: PASSWORD }
     }).then((resp) => {
       expect(resp.status).to.eq(200);
@@ -63,16 +63,16 @@ describe('Create and Edit a Ski Day', () => {
 
     // --- Perform COMMON data setup AFTER visiting ---
     // Find Resort A ID
-    cy.request(`${Cypress.env('apiUrl')}/api/v1/resorts?query=${encodeURIComponent(RESORT_A_NAME)}`).then((response) => {
+    cy.request(`${Cypress.expose('apiUrl')}/api/v1/resorts?query=${encodeURIComponent(RESORT_A_NAME)}`).then((response) => {
       expect(response.body.length, `Seeded resort \"${RESORT_A_NAME}\" not found`).to.be.at.least(1);
       cy.wrap(response.body[0].id).as('resortAId');
     });
 
     // Create two skis for the user (needed by both tests)
-    cy.request('POST', `${Cypress.env('apiUrl')}/api/v1/skis`, { ski: { name: SKI_A_NAME } }).its('body.id').as('skiAId');
-    cy.request('POST', `${Cypress.env('apiUrl')}/api/v1/skis`, { ski: { name: SKI_B_NAME } }).its('body.id').as('skiBId');
+    cy.request('POST', `${Cypress.expose('apiUrl')}/api/v1/skis`, { ski: { name: SKI_A_NAME } }).its('body.id').as('skiAId');
+    cy.request('POST', `${Cypress.expose('apiUrl')}/api/v1/skis`, { ski: { name: SKI_B_NAME } }).its('body.id').as('skiBId');
 
-    cy.request(`${Cypress.env('apiUrl')}/api/v1/tags`).then((response) => {
+    cy.request(`${Cypress.expose('apiUrl')}/api/v1/tags`).then((response) => {
       const tags = response.body as Array<{ id: string; name: string }>;
       const friendsTag = tags.find((tag) => tag.name === TAG_WITH_FRIENDS);
       expect(friendsTag, `Expected default tag "${TAG_WITH_FRIENDS}"`).to.exist;
@@ -182,7 +182,7 @@ describe('Create and Edit a Ski Day', () => {
                   ski_ids: [skiAId],
               }
           };
-          cy.request('POST', `${Cypress.env('apiUrl')}/api/v1/days`, initialDayPayload)
+          cy.request('POST', `${Cypress.expose('apiUrl')}/api/v1/days`, initialDayPayload)
             .its('body.id').as('dayId'); // Save the ID of the created day
       });
     });
@@ -689,7 +689,7 @@ describe('Create and Edit a Ski Day', () => {
     // Create a ski day via API
     cy.request({
       method: 'POST',
-      url: `${Cypress.env('apiUrl')}/api/v1/days`,
+      url: `${Cypress.expose('apiUrl')}/api/v1/days`,
       body: {
         day: {
           date: formattedDate,

@@ -78,7 +78,7 @@ export function Calendar({ month, selected, loggedDates = [], onMonthChange, onS
       </Text>
       <IconButton name="chevron-right" accessibilityLabel="Next month" disabled={!canChangeMonth(1)} onPress={() => changeMonth(1)} color={colors.text700} />
     </View>
-    <ScrollView horizontal scrollEnabled={horizontalOverflow} showsHorizontalScrollIndicator={false}>
+    <ScrollView testID="calendar-scroll" horizontal scrollEnabled={horizontalOverflow} showsHorizontalScrollIndicator={false}>
       {grid}
     </ScrollView>
     {legend && <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 16, paddingVertical: 6 }}>

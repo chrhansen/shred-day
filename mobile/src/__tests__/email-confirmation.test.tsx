@@ -36,31 +36,31 @@ beforeEach(() => {
 test("signup collects email only, then waits for mailbox proof and returns to password login", async () => {
   mockParams = { mode: "signup" };
   mockAuth.registerEmail.mockResolvedValue(undefined);
-  const view = render(<EmailAuthScreen />);
+  const view = await render(<EmailAuthScreen />);
   expect(view.queryByLabelText("Password")).toBeNull();
-  fireEvent.changeText(view.getByLabelText("Email"), " skier@example.test ");
-  fireEvent.press(view.getByText("Send confirmation link"));
+  await fireEvent.changeText(view.getByLabelText("Email"), " skier@example.test ");
+  await fireEvent.press(view.getByText("Send confirmation link"));
   await view.findByText("Check your email");
   expect(mockAuth.registerEmail).toHaveBeenCalledWith("skier@example.test");
   expect(mockAuth.passwordLogin).not.toHaveBeenCalled();
-  fireEvent.press(view.getByText("Back to Log In"));
+  await fireEvent.press(view.getByText("Back to Log In"));
   expect(view.getByLabelText("Email").props.value).toBe(" skier@example.test ");
   expect(view.getByLabelText("Password").props.value).toBe("");
 });
 
 test("an unconfirmed password offers an explicit confirmation request and clears the entered password", async () => {
   mockAuth.passwordLogin.mockRejectedValue(new ApiError("Confirm your email.", 403, "email_confirmation_required"));
-  const view = render(<EmailAuthScreen />);
-  fireEvent.changeText(view.getByLabelText("Email"), "skier@example.test");
-  fireEvent.changeText(view.getByLabelText("Password"), "unconfirmed-password");
-  fireEvent.press(view.getByText("Log In"));
+  const view = await render(<EmailAuthScreen />);
+  await fireEvent.changeText(view.getByLabelText("Email"), "skier@example.test");
+  await fireEvent.changeText(view.getByLabelText("Password"), "unconfirmed-password");
+  await fireEvent.press(view.getByText("Log In"));
   await view.findByText("Confirm your email");
   expect(shred.requestEmailConfirmation).not.toHaveBeenCalled();
   expect(view.queryByLabelText("Password")).toBeNull();
-  fireEvent.press(view.getByText("Send confirmation link"));
+  await fireEvent.press(view.getByText("Send confirmation link"));
   await view.findByText("Check your email");
   expect(shred.requestEmailConfirmation).toHaveBeenCalledWith("skier@example.test");
-  fireEvent.press(view.getByText("Back to Log In"));
+  await fireEvent.press(view.getByText("Back to Log In"));
   expect(view.getByLabelText("Password").props.value).toBe("");
 });
 
@@ -68,10 +68,10 @@ test("resend rate limits stay recoverable and provider sign-in needs no extra co
   mockParams = { mode: "confirm" };
   mockAuth.expiredIdentity = { email: "skier@example.test" };
   (shred.requestEmailConfirmation as jest.Mock).mockRejectedValueOnce(new ApiError("Too many requests", 429));
-  const view = render(<EmailAuthScreen />);
-  fireEvent.press(view.getByText("Send confirmation link"));
+  const view = await render(<EmailAuthScreen />);
+  await fireEvent.press(view.getByText("Send confirmation link"));
   await view.findByText("Please wait before requesting another confirmation link.");
-  fireEvent.press(view.getByText("Continue with Apple"));
+  await fireEvent.press(view.getByText("Continue with Apple"));
   await waitFor(() => expect(mockAuth.socialLogin).toHaveBeenCalledWith("apple"));
   expect(shred.requestEmailConfirmation).toHaveBeenCalledTimes(1);
   expect(mockAuth.passwordLogin).not.toHaveBeenCalled();
@@ -80,20 +80,20 @@ test("resend rate limits stay recoverable and provider sign-in needs no extra co
 test("a failed signup does not claim a confirmation email was sent", async () => {
   mockParams = { mode: "signup" };
   mockAuth.registerEmail.mockRejectedValue(new ApiError("Email already taken", 422));
-  const view = render(<EmailAuthScreen />);
-  fireEvent.changeText(view.getByLabelText("Email"), "skier@example.test");
-  fireEvent.press(view.getByText("Send confirmation link"));
+  const view = await render(<EmailAuthScreen />);
+  await fireEvent.changeText(view.getByLabelText("Email"), "skier@example.test");
+  await fireEvent.press(view.getByText("Send confirmation link"));
   await view.findByText("Couldn't create this account. Check your details or try logging in.");
   expect(view.queryByText("Check your email")).toBeNull();
 });
 
 test("existing accounts can request confirmation without entering an old provisional password", async () => {
-  const view = render(<EmailAuthScreen />);
-  fireEvent.changeText(view.getByLabelText("Email"), "skier@example.test");
-  fireEvent.press(view.getByText("Need to confirm your email?"));
+  const view = await render(<EmailAuthScreen />);
+  await fireEvent.changeText(view.getByLabelText("Email"), "skier@example.test");
+  await fireEvent.press(view.getByText("Need to confirm your email?"));
   await view.findByText("Confirm your email");
   expect(mockAuth.passwordLogin).not.toHaveBeenCalled();
-  fireEvent.press(view.getByText("Send confirmation link"));
+  await fireEvent.press(view.getByText("Send confirmation link"));
   await view.findByText("Check your email");
   expect(shred.requestEmailConfirmation).toHaveBeenCalledWith("skier@example.test");
 });

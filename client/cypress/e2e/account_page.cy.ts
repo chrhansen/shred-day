@@ -8,7 +8,7 @@ describe('Account Page', () => {
 
     cy.request({
       method: 'POST',
-      url: `${Cypress.env('apiUrl')}/api/v1/sessions`,
+      url: `${Cypress.expose('apiUrl')}/api/v1/sessions`,
       body: { email: userEmail, password: PASSWORD },
     }).then((resp) => {
       expect(resp.status).to.eq(200);
@@ -75,7 +75,7 @@ describe('Account Page', () => {
   });
 
   it('should allow updating username and avatar photo', () => {
-    const newUsername = `powder_hound_${Date.now()}`;
+    const newUsername = `ski_${Date.now().toString(36)}_powder_hound`;
     const expectedUsername = newUsername.slice(0, 20);
 
     cy.intercept('PATCH', '/api/v1/account').as('updateAccountDetails');

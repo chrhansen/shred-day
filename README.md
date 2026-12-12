@@ -26,7 +26,7 @@ Personal ski-day log for capturing each day (date, resort, skis, tags, notes, ph
 
 ```sh
 cd client
-npm install
+npm ci
 npm run dev
 ```
 

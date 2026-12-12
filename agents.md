@@ -16,7 +16,7 @@ Use this document as the single source of truth for onboarded coding agents. It 
 
 ## Local Development
 1. **Install dependencies**
-   - `npm install` inside `client`
+   - `npm ci` inside `client`
    - `bundle install` inside `server`
 2. **Run apps**
    - Client dev server: `npm run dev` (defaults to http://localhost:8080)
@@ -31,7 +31,7 @@ Use this document as the single source of truth for onboarded coding agents. It 
 
 ## Testing Expectations
 - **Backend:** `bundle exec rspec` (targets under `spec/models`, `spec/requests`, `spec/services`, etc.).
-- **Frontend:** Vitest for unit/component (`npm test`), Cypress for E2E (`npx cypress open` or `npx cypress run`; requires client + server running).
+- Run Jest unit and component tests with `npm test`. Start both client and server for Cypress end-to-end tests (`npx cypress open` or `npx cypress run`).
 - Add or update tests whenever behavior changes, especially around active initiatives (text import parsing, Google sign-in).
 - Request specs: always cover unauthenticated (401) and, where relevant, unauthorized (403/404) cases.
 
@@ -61,7 +61,7 @@ Use this document as the single source of truth for onboarded coding agents. It 
 2. Confirm current feature focus with open issues/brief before implementing.
 3. Run targeted tests for the area you touch; call out anything you couldn’t run.
 4. Communicate clearly in summaries: describe the change, mention affected files, note test status, and suggest next actions when relevant.
-5. Use asdf Ruby (currently 3.3.0) when running Ruby commands.
+5. Use asdf with the version in `server/.ruby-version` when running Rails commands.
 6. If you add migrations, run them and commit the updated `server/db/structure.sql`.
 7. Do not commit implementation plans; keep them local unless explicitly requested for inclusion.
 

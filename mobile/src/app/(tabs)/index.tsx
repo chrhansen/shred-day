@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, type ScrollViewInstance, SectionList, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import { router, useScrollToTop } from "expo-router";
@@ -26,9 +26,11 @@ export default function DaysScreen() {
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const [selection, setSelection] = useState<{ season: number; date: string; month: string } | null>(null);
   const listRef = useRef<SectionList<DayEntry>>(null);
-  const calendarRef = useRef<ScrollView>(null);
-  useScrollToTop(listRef);
-  useScrollToTop(calendarRef);
+  const calendarRef = useRef<ScrollViewInstance>(null);
+  const activeScroll = useRef({
+    scrollToTop: () => (listRef.current?.getScrollResponder() ?? calendarRef.current)?.scrollTo({ y: 0, animated: true }),
+  });
+  useScrollToTop(activeScroll);
   const { remove } = useDayActions();
   const days = useQuery({ queryKey: ["days", season, user?.id],
     queryFn: () => shred.days(season), enabled: Boolean(user) && laidOut });
@@ -74,7 +76,7 @@ export default function DaysScreen() {
       keyExtractor={(day) => day.id} stickySectionHeadersEnabled refreshControl={refreshControl}
       contentContainerStyle={{ flexGrow: 1, paddingBottom: 100 + insets.bottom }}
       ListHeaderComponent={days.error && days.data ? <View style={{ padding: 16 }}><Notice message="Couldn't refresh your days. Your last loaded entries are still here." onRetry={() => void days.refetch()} /></View> : undefined}
-      ListEmptyComponent={feedback} ItemSeparatorComponent={JournalSeparator}
+      ListEmptyComponent={feedback ?? undefined} ItemSeparatorComponent={JournalSeparator}
       renderSectionHeader={({ section }) => <View style={styles.monthHeader}>
         <Text variant="headline">{section.title}</Text>
         <Text variant="label" style={{ color: colors.textSecondary }}>{section.data.length} {section.data.length === 1 ? "day" : "days"}</Text>

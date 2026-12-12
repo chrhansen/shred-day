@@ -1,6 +1,6 @@
 import { Alert } from "react-native";
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
-import { notifyManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { router } from "expo-router";
 import DeleteAccountScreen from "../app/settings/delete";
 import { shred } from "../services/shred";
@@ -32,32 +32,30 @@ jest.mock("../components/ui", () => {
 });
 beforeEach(() => {
   jest.clearAllMocks();
-  notifyManager.setNotifyFunction((callback) => { act(callback); });
   mockAuth.reauthenticationMethod = "password";
   mockAuth.reauthenticate.mockResolvedValue(undefined);
   (shred.days as jest.Mock).mockResolvedValue([]);
   (shred.deleteAccount as jest.Mock).mockResolvedValue(undefined);
 });
-afterEach(() => notifyManager.setNotifyFunction((callback) => callback()));
 function deletion() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   return render(<QueryClientProvider client={client}><DeleteAccountScreen /></QueryClientProvider>);
 }
-function continueDeletion(view: ReturnType<typeof deletion>) {
-  fireEvent.changeText(view.getByLabelText("Type DELETE to confirm"), "DELETE");
-  fireEvent.press(view.getByText("Continue"));
+async function continueDeletion(view: Awaited<ReturnType<typeof deletion>>) {
+  await fireEvent.changeText(view.getByLabelText("Type DELETE to confirm"), "DELETE");
+  await fireEvent.press(view.getByText("Continue"));
 }
 test("exact DELETE confirmation and completed sign-in proof precede account deletion", async () => {
   let prove!: () => void;
   mockAuth.reauthenticate.mockImplementation(() => new Promise<void>((resolve) => { prove = resolve; }));
-  const view = deletion();
-  fireEvent.changeText(view.getByLabelText("Type DELETE to confirm"), "delete");
-  fireEvent.press(view.getByText("Continue"));
+  const view = await deletion();
+  await fireEvent.changeText(view.getByLabelText("Type DELETE to confirm"), "delete");
+  await fireEvent.press(view.getByText("Continue"));
   expect(view.queryByText("Confirm it's you")).toBeNull();
   expect(shred.deleteAccount).not.toHaveBeenCalled();
-  continueDeletion(view);
-  fireEvent.changeText(view.getByLabelText("Password for mara.winter@example.test"), "synthetic-password");
-  fireEvent.press(view.getByText("Delete Account"));
+  await continueDeletion(view);
+  await fireEvent.changeText(view.getByLabelText("Password for mara.winter@example.test"), "synthetic-password");
+  await fireEvent.press(view.getByText("Delete Account"));
   expect(mockAuth.reauthenticate).toHaveBeenCalledWith("synthetic-password");
   expect(shred.deleteAccount).not.toHaveBeenCalled();
   await act(async () => { prove(); });
@@ -67,10 +65,10 @@ test("exact DELETE confirmation and completed sign-in proof precede account dele
 });
 test("a wrong password leaves the account intact and exposes a field error", async () => {
   mockAuth.reauthenticate.mockRejectedValue(new ApiError("Internal proof detail", 401));
-  const view = deletion();
-  continueDeletion(view);
-  fireEvent.changeText(view.getByLabelText("Password for mara.winter@example.test"), "wrong-password");
-  fireEvent.press(view.getByText("Delete Account"));
+  const view = await deletion();
+  await continueDeletion(view);
+  await fireEvent.changeText(view.getByLabelText("Password for mara.winter@example.test"), "wrong-password");
+  await fireEvent.press(view.getByText("Delete Account"));
   await view.findByText("That password isn't right. Try again.");
   expect(shred.deleteAccount).not.toHaveBeenCalled();
   expect(mockAuth.markAccountDeleted).not.toHaveBeenCalled();
@@ -80,9 +78,9 @@ test("a wrong password leaves the account intact and exposes a field error", asy
 test("canceling provider confirmation never sends a destructive request", async () => {
   mockAuth.reauthenticationMethod = "google";
   mockAuth.reauthenticate.mockRejectedValue({ code: "SIGN_IN_CANCELLED" });
-  const view = deletion();
-  continueDeletion(view);
-  fireEvent.press(view.getByText("Continue with Google"));
+  const view = await deletion();
+  await continueDeletion(view);
+  await fireEvent.press(view.getByText("Continue with Google"));
   await view.findByText("Google sign-in was canceled. Nothing was changed.");
   expect(shred.deleteAccount).not.toHaveBeenCalled();
   expect(mockAuth.markAccountDeleted).not.toHaveBeenCalled();
@@ -91,15 +89,15 @@ test("canceling provider confirmation never sends a destructive request", async 
 test("a failed deletion keeps confirmation and retry requires another completed proof", async () => {
   const prompt = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   (shred.deleteAccount as jest.Mock).mockRejectedValueOnce(new Error("Private failure detail")).mockResolvedValueOnce(undefined);
-  const view = deletion();
-  continueDeletion(view);
-  fireEvent.changeText(view.getByLabelText("Password for mara.winter@example.test"), "synthetic-password");
-  fireEvent.press(view.getByText("Delete Account"));
+  const view = await deletion();
+  await continueDeletion(view);
+  await fireEvent.changeText(view.getByLabelText("Password for mara.winter@example.test"), "synthetic-password");
+  await fireEvent.press(view.getByText("Delete Account"));
   await waitFor(() => expect(prompt).toHaveBeenCalledWith("Couldn't delete your account", expect.any(String), expect.any(Array)));
   expect(view.getByText("Confirm it's you")).toBeTruthy();
   expect(mockAuth.markAccountDeleted).not.toHaveBeenCalled();
   expect(router.replace).not.toHaveBeenCalled();
-  fireEvent.press(view.getByText("Delete Account"));
+  await fireEvent.press(view.getByText("Delete Account"));
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/account-deleted"));
   expect(mockAuth.reauthenticate).toHaveBeenCalledTimes(2);
   expect(shred.deleteAccount).toHaveBeenCalledTimes(2);

@@ -52,13 +52,13 @@ describe('Ski Day Detail Popover', () => {
 
     cy.request({
       method: 'POST',
-      url: `${Cypress.env('apiUrl')}/api/v1/sessions`,
+      url: `${Cypress.expose('apiUrl')}/api/v1/sessions`,
       body: { email: userEmail, password: PASSWORD }
     }).its('status').should('eq', 200);
 
     // 1. Find Resort, store its name in JS variable, and alias its ID
     const resortToFind = "Mayrhofen";
-    cy.request(`${Cypress.env('apiUrl')}/api/v1/resorts?query=${encodeURIComponent(resortToFind)}`)
+    cy.request(`${Cypress.expose('apiUrl')}/api/v1/resorts?query=${encodeURIComponent(resortToFind)}`)
       .then((response) => {
         expect(response.body.length, `Seeded resort \"${resortToFind}\" not found`).to.be.at.least(1);
         resortName = response.body[0].name; // Keep for assertions
@@ -66,7 +66,7 @@ describe('Ski Day Detail Popover', () => {
       });
 
     // 2. Create Ski and alias its ID
-    cy.request('POST', `${Cypress.env('apiUrl')}/api/v1/skis`, { ski: { name: "PhotoSkis" } })
+    cy.request('POST', `${Cypress.expose('apiUrl')}/api/v1/skis`, { ski: { name: "PhotoSkis" } })
       .its('body.id')
       .as('skiIdForDetailTest');
 
@@ -78,7 +78,7 @@ describe('Ski Day Detail Popover', () => {
         // resortId = rId; // Not strictly needed if dayDataWithPhotos doesn't use module-scoped resortId
         // skiId = sId;   // Not strictly needed if dayDataWithPhotos doesn't use module-scoped skiId
 
-        cy.request('POST', `${Cypress.env('apiUrl')}/api/v1/days`, {
+        cy.request('POST', `${Cypress.expose('apiUrl')}/api/v1/days`, {
           day: {
             date: dayDataWithPhotos.date,
             resort_id: rId, // Use resolved alias value
@@ -216,7 +216,7 @@ describe('Ski Day Detail Popover', () => {
         const noNotesDate = `${currentSeasonYear}-11-21`; // Nov 21 in current season
         cy.request({
           method: 'POST',
-          url: `${Cypress.env('apiUrl')}/api/v1/days`,
+          url: `${Cypress.expose('apiUrl')}/api/v1/days`,
           body: {
             day: {
               date: noNotesDate,

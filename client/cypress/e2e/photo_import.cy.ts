@@ -28,7 +28,7 @@ describe('Photo Import', () => {
     // Log in via API
     cy.request({
       method: 'POST',
-      url: `${Cypress.env('apiUrl')}/api/v1/sessions`,
+      url: `${Cypress.expose('apiUrl')}/api/v1/sessions`,
       body: { email: userEmail, password: PASSWORD }
     }).then((resp) => {
       expect(resp.status).to.eq(200);
@@ -40,7 +40,7 @@ describe('Photo Import', () => {
     cy.wait('@getAccount');
 
     // Find Resort ID
-    cy.request(`${Cypress.env('apiUrl')}/api/v1/resorts?query=${encodeURIComponent(RESORT_NAME)}`).then((response) => {
+    cy.request(`${Cypress.expose('apiUrl')}/api/v1/resorts?query=${encodeURIComponent(RESORT_NAME)}`).then((response) => {
       expect(response.body.length, `Seeded resort "${RESORT_NAME}" not found`).to.be.at.least(1);
       cy.wrap(response.body[0].id).as('resortId');
     });

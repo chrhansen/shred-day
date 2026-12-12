@@ -20,10 +20,10 @@ test("an unconfirmed DELETE reconciles owner queries and evicts public data with
   (shred.deleteDay as jest.Mock).mockRejectedValue(new Error("Response lost"));
   const deleted = jest.fn();
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  const { result, unmount } = renderHook(useDayActions, { wrapper });
-  act(() => result.current.remove(cached, deleted));
+  const { result, unmount } = await renderHook(useDayActions, { wrapper });
+  await act(() => result.current.remove(cached, deleted));
   expect(shred.deleteDay).not.toHaveBeenCalled();
-  act(() => prompt.mock.calls[0][2]!.find((button) => button.text === "Delete")!.onPress!());
+  await act(() => prompt.mock.calls[0][2]!.find((button) => button.text === "Delete")!.onPress!());
   await waitFor(() => expect(prompt).toHaveBeenCalledWith("Couldn't confirm deletion", expect.any(String), expect.any(Array)));
   expect(deleted).not.toHaveBeenCalled();
   expect(mockToast).not.toHaveBeenCalled();
@@ -32,5 +32,5 @@ test("an unconfirmed DELETE reconciles owner queries and evicts public data with
   expect(client.getQueryState(["day", cached.id, "user_1"])?.isInvalidated).toBe(true);
   expect(client.getQueryState(["days", 0, "user_1"])?.isInvalidated).toBe(true);
   expect(client.getQueryState(["stats", 0, "user_1"])?.isInvalidated).toBe(true);
-  unmount(); client.clear(); prompt.mockRestore();
+  await unmount(); client.clear(); prompt.mockRestore();
 });

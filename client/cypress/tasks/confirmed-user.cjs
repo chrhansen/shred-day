@@ -21,7 +21,7 @@ function validateFixtureContext(env, apiUrl, email) {
 }
 
 function createConfirmedUser(config, input) {
-  validateFixtureContext(process.env, config.env.apiUrl, input.email);
+  validateFixtureContext(process.env, config.expose.apiUrl, input.email);
   if (typeof input.password !== 'string' || input.password.length < 8) throw new Error('A synthetic fixture password is required.');
   try {
     const output = execFileSync('bundle', ['exec', 'rails', 'runner', path.join(__dirname, 'create-confirmed-user.rb')], {

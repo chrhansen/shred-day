@@ -46,56 +46,56 @@ beforeEach(() => {
 afterEach(() => client.clear());
 
 test("journal row pushes the existing detail route", async () => {
-  const view = render(<DaysScreen />, { wrapper });
+  const view = await render(<DaysScreen />, { wrapper });
   await waitFor(() => expect(view.getByText("Sölden")).toBeTruthy());
-  fireEvent.press(view.getByText("Sölden"));
+  await fireEvent.press(view.getByText("Sölden"));
   expect(router.push).toHaveBeenCalledWith({ pathname: "/day/[id]", params: { id: "day_1" } });
 });
 
 test("an empty calendar date opens logging with that date preset", async () => {
-  const view = render(<DaysScreen />, { wrapper });
+  const view = await render(<DaysScreen />, { wrapper });
   await waitFor(() => expect(view.getByText("Sölden")).toBeTruthy());
-  fireEvent.press(view.getByLabelText("Calendar"));
-  fireEvent.press(view.getByLabelText(/October 7, 2026, no logged day/));
-  fireEvent.press(view.getByText("Log a day on Oct 7"));
+  await fireEvent.press(view.getByLabelText("Calendar"));
+  await fireEvent.press(view.getByLabelText(/October 7, 2026, no logged day/));
+  await fireEvent.press(view.getByText("Log a day on Oct 7"));
   expect(router.push).toHaveBeenCalledWith({ pathname: "/log", params: { date: "2026-10-07" } });
 });
 
 test("journal month navigation stays inside the queried season", async () => {
-  const view = render(<DaysScreen />, { wrapper });
+  const view = await render(<DaysScreen />, { wrapper });
   await waitFor(() => expect(view.getByText("Sölden")).toBeTruthy());
-  fireEvent.press(view.getByLabelText("Calendar"));
-  fireEvent.press(view.getByLabelText("Previous month"));
+  await fireEvent.press(view.getByLabelText("Calendar"));
+  await fireEvent.press(view.getByLabelText("Previous month"));
   expect(view.getByRole("header", { name: "September 2026" })).toBeTruthy();
   expect(view.getByLabelText("Previous month").props.accessibilityState.disabled).toBe(true);
-  fireEvent.press(view.getByLabelText("Previous month"));
+  await fireEvent.press(view.getByLabelText("Previous month"));
   expect(view.queryByRole("header", { name: "August 2026" })).toBeNull();
   expect(shred.days).toHaveBeenCalledWith(0);
 });
 
 test("partial season boundary dates cannot offer an unqueried Log Day", async () => {
   mockUser = { ...account, season_start_day: "09-15" };
-  const view = render(<DaysScreen />, { wrapper });
+  const view = await render(<DaysScreen />, { wrapper });
   await waitFor(() => expect(view.getByText("Sölden")).toBeTruthy());
-  fireEvent.press(view.getByLabelText("Calendar"));
-  fireEvent.press(view.getByLabelText("Previous month"));
+  await fireEvent.press(view.getByLabelText("Calendar"));
+  await fireEvent.press(view.getByLabelText("Previous month"));
   const outside = view.getByLabelText(/September 14, 2026, unavailable/);
   expect(outside.props.accessibilityState.disabled).toBe(true);
-  fireEvent.press(outside);
+  await fireEvent.press(outside);
   expect(view.queryByText("Log a day on Sep 14")).toBeNull();
-  fireEvent.press(view.getByLabelText(/September 15, 2026, no logged day/));
+  await fireEvent.press(view.getByLabelText(/September 15, 2026, no logged day/));
   expect(view.getByText("Log a day on Sep 15")).toBeTruthy();
 });
 
 test("changing the season cutoff resets a now-outside calendar selection", async () => {
-  const view = render(<DaysScreen />, { wrapper });
+  const view = await render(<DaysScreen />, { wrapper });
   await waitFor(() => expect(view.getByText("Sölden")).toBeTruthy());
-  fireEvent.press(view.getByLabelText("Calendar"));
-  fireEvent.press(view.getByLabelText("Previous month"));
-  fireEvent.press(view.getByLabelText(/September 7, 2026, no logged day/));
+  await fireEvent.press(view.getByLabelText("Calendar"));
+  await fireEvent.press(view.getByLabelText("Previous month"));
+  await fireEvent.press(view.getByLabelText(/September 7, 2026, no logged day/));
   expect(view.getByText("Log a day on Sep 7")).toBeTruthy();
   mockUser = { ...account, season_start_day: "10-01" };
-  view.rerender(<DaysScreen />);
+  await view.rerender(<DaysScreen />);
   expect(view.queryByText("Log a day on Sep 7")).toBeNull();
   expect(view.getByRole("header", { name: "October 2026" })).toBeTruthy();
   expect(view.getByText("Sölden")).toBeTruthy();
@@ -104,7 +104,7 @@ test("changing the season cutoff resets a now-outside calendar selection", async
 test("public detail works signed out and exposes no owner actions", async () => {
   mockUser = null;
   (shred.sharedDay as jest.Mock).mockResolvedValue({ ...day, user: { username: "mara_skis" } });
-  const view = render(<DayDetail id={day.id} shared />, { wrapper });
+  const view = await render(<DayDetail id={day.id} shared />, { wrapper });
   await waitFor(() => expect(view.getByText("Read-only")).toBeTruthy());
   expect(shred.sharedDay).toHaveBeenCalledWith(day.id);
   expect(shred.day).not.toHaveBeenCalled();
@@ -116,10 +116,10 @@ test("public detail works signed out and exposes no owner actions", async () => 
 
 test("revoked and invalid public links use the same unavailable copy", async () => {
   (shred.sharedDay as jest.Mock).mockRejectedValue(new ApiError("Day not found", 404));
-  const view = render(<DayDetail id="day_revoked" shared />, { wrapper });
+  const view = await render(<DayDetail id="day_revoked" shared />, { wrapper });
   await waitFor(() => expect(view.getByText("This day isn't shared anymore")).toBeTruthy());
-  view.unmount();
-  const invalid = render(<DayDetail id="" shared />, { wrapper });
+  await view.unmount();
+  const invalid = await render(<DayDetail id="" shared />, { wrapper });
   expect(invalid.getByText("This day isn't shared anymore")).toBeTruthy();
   expect(shred.sharedDay).toHaveBeenCalledTimes(1);
 });
@@ -128,7 +128,7 @@ test("a revoked public link hides a previously cached day after the server retur
   mockUser = null;
   client.setQueryData(["shared-day", day.id], { ...day, user: { username: "mara_skis" } });
   (shred.sharedDay as jest.Mock).mockRejectedValue(new ApiError("Day not found", 404));
-  const view = render(<DayDetail id={day.id} shared />, { wrapper });
+  const view = await render(<DayDetail id={day.id} shared />, { wrapper });
   await waitFor(() => expect(view.getByText("This day isn't shared anymore")).toBeTruthy());
   expect(view.queryByText(day.notes!)).toBeNull();
   expect(view.queryByText("Read-only")).toBeNull();
@@ -137,18 +137,18 @@ test("a revoked public link hides a previously cached day after the server retur
 test("an owner day hides stale cached content when reconciliation confirms deletion", async () => {
   client.setQueryData(["day", day.id, account.id], day);
   (shred.day as jest.Mock).mockRejectedValue(new ApiError("Day not found", 404));
-  const view = render(<DayDetail id={day.id} />, { wrapper });
+  const view = await render(<DayDetail id={day.id} />, { wrapper });
   await waitFor(() => expect(view.getByText("This day is no longer available")).toBeTruthy());
   expect(view.queryByText(day.notes!)).toBeNull();
   expect(view.queryByLabelText("Edit day")).toBeNull();
 });
 
-test("photo retry remounts only the failed image with a fresh network request", () => {
+test("photo retry remounts only the failed image with a fresh network request", async () => {
   const photo = { id: "photo_1", filename: "snow.jpg", preview_url: "https://example.test/photo", full_url: "https://example.test/photo" };
-  const view = render(<DayPhoto photo={photo} />);
-  fireEvent(view.getByLabelText("snow.jpg"), "error", { nativeEvent: { error: "Unavailable" } });
+  const view = await render(<DayPhoto photo={photo} />);
+  await fireEvent(view.getByLabelText("snow.jpg"), "error", { nativeEvent: { error: "Unavailable" } });
   expect(view.getByText("Photo couldn't load")).toBeTruthy();
-  fireEvent.press(view.getByText("Retry"));
+  await fireEvent.press(view.getByText("Retry"));
   expect(view.queryByText("Photo couldn't load")).toBeNull();
   expect(view.getByLabelText("snow.jpg").props.cachePolicy).toBe("none");
 });

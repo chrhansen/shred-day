@@ -149,7 +149,7 @@ describe("StatsPage", () => {
       expect(mockGetSeasonStats).toHaveBeenCalledWith(0);
     });
 
-    expect(screen.getByText("44")).toBeInTheDocument();
+    expect(await screen.findByText("44")).toBeInTheDocument();
     expect(screen.getByText(/days this season/i)).toBeInTheDocument();
     expect(screen.getByText(/Top Resorts/i)).toBeInTheDocument();
     expect(screen.getByText(/Top Tags/i)).toBeInTheDocument();

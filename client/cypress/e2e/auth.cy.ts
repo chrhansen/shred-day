@@ -218,7 +218,7 @@ describe('Authentication Flows', () => {
       });
       cy.contains('h2', 'Check your email').should('be.visible');
       cy.location('pathname').should('eq', '/auth');
-      cy.request({ url: `${Cypress.env('apiUrl')}/api/v1/account`, failOnStatusCode: false }).its('status').should('eq', 401);
+      cy.request({ url: `${Cypress.expose('apiUrl')}/api/v1/account`, failOnStatusCode: false }).its('status').should('eq', 401);
     });
 
     it('shows a duplicate email error without moving to the journal', () => {
@@ -237,7 +237,7 @@ describe('Authentication Flows', () => {
 
     it('requires mailbox confirmation for a provisional password and offers explicit resend', () => {
       const email = `test-unconfirmed-${Date.now()}@example.com`;
-      cy.request('POST', `${Cypress.env('apiUrl')}/api/v1/users`, { user: { email, password: PASSWORD } });
+      cy.request('POST', `${Cypress.expose('apiUrl')}/api/v1/users`, { user: { email, password: PASSWORD } });
       cy.intercept('POST', '/api/v1/sessions').as('passwordSignin');
       cy.intercept('POST', '/api/v1/email_confirmation_requests').as('resend');
       cy.visit('/auth');

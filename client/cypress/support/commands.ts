@@ -75,14 +75,14 @@ Cypress.Commands.add('logDay', (dayData) => {
   if (rest.tag_ids || !tags.length) {
     cy.request({
       method: 'POST',
-      url: `${Cypress.env('apiUrl')}/api/v1/days`,
+      url: `${Cypress.expose('apiUrl')}/api/v1/days`,
       body: { day: rest },
       failOnStatusCode: false,
     });
     return;
   }
 
-  cy.request(`${Cypress.env('apiUrl')}/api/v1/tags`).then((response) => {
+  cy.request(`${Cypress.expose('apiUrl')}/api/v1/tags`).then((response) => {
     const existingTags: Array<{ id: string; name: string }> = response.body;
     const tagIds: string[] = [];
 
@@ -94,7 +94,7 @@ Cypress.Commands.add('logDay', (dayData) => {
       }
 
       return cy
-        .request('POST', `${Cypress.env('apiUrl')}/api/v1/tags`, { tag: { name: tagName } })
+        .request('POST', `${Cypress.expose('apiUrl')}/api/v1/tags`, { tag: { name: tagName } })
         .then((res) => {
           existingTags.push(res.body);
           tagIds.push(res.body.id);
@@ -102,7 +102,7 @@ Cypress.Commands.add('logDay', (dayData) => {
     }).then(() => {
       cy.request({
         method: 'POST',
-        url: `${Cypress.env('apiUrl')}/api/v1/days`,
+        url: `${Cypress.expose('apiUrl')}/api/v1/days`,
         body: { day: { ...rest, tag_ids: tagIds } },
         failOnStatusCode: false,
       });

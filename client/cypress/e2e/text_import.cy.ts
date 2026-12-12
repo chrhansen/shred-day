@@ -13,7 +13,7 @@ describe('Text Import Page', () => {
     // Log in via API and set the session cookie
     cy.request({
       method: 'POST',
-      url: `${Cypress.env('apiUrl')}/api/v1/sessions`,
+      url: `${Cypress.expose('apiUrl')}/api/v1/sessions`,
       body: { email: userEmail, password: PASSWORD }
     }).then((resp) => {
       expect(resp.status).to.eq(200);
@@ -99,7 +99,7 @@ describe('Text Import Page', () => {
     cy.get('[role="combobox"]').first().click({ force: true });
     cy.contains('Create new day').click({ force: true });
 
-    // Click commit button
+    cy.get('[data-sonner-toast][data-type="success"]', { timeout: 10000 }).should('not.exist');
     cy.get('button').contains(/Commit \d+ Days/).click();
 
     // Confirm the commit in the dialog

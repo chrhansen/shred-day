@@ -22,5 +22,7 @@ it('displays primary email read-only and leaves profile updates available withou
   fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'ski_friend' } });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save Changes' })).not.toBeDisabled());
   fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
-  await waitFor(() => expect(accountService.updateAccountDetails).toHaveBeenCalledWith({ season_start_day: '09-01', username: 'ski_friend', avatar: null }));
+  await waitFor(() => expect(jest.mocked(accountService.updateAccountDetails).mock.calls[0]?.[0]).toEqual({
+    season_start_day: '09-01', username: 'ski_friend', avatar: null,
+  }));
 });

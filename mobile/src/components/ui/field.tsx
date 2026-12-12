@@ -1,5 +1,5 @@
 import { useState, type ReactNode, type Ref } from "react";
-import { View, TextInput, type TextInputProps } from "react-native";
+import { View, TextInput, type TextInputInstance, type TextInputProps } from "react-native";
 import { colors, radius, type } from "../../theme";
 import { Icon, type IconName } from "./icon";
 import { Text } from "./text";
@@ -7,7 +7,7 @@ import { Text } from "./text";
 export function Field({ label, helper, error, icon, leading, trailing, readOnly, hideLabel, inputRef, style,
   onFocus, onBlur, ...props }: TextInputProps & {
   label: string; helper?: string; error?: string; icon?: IconName;
-  leading?: ReactNode; trailing?: ReactNode; readOnly?: boolean; hideLabel?: boolean; inputRef?: Ref<TextInput>;
+  leading?: ReactNode; trailing?: ReactNode; readOnly?: boolean; hideLabel?: boolean; inputRef?: Ref<TextInputInstance>;
 }) {
   const [focused, setFocused] = useState(false);
   return <View style={{ gap: 6 }}>
