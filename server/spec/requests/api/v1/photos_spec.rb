@@ -4,6 +4,48 @@ RSpec.describe "Api::V1::Photos", type: :request do
   let!(:user) { create(:user) }
   let!(:other_user) { create(:user) }
 
+  describe "GET /api/v1/photos/:id/original" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:headers) { { Authorization: "Bearer #{Mobile::CreateSessionService.new(user).create_session.token}" } }
+    let(:file) { Rails.root.join("spec/fixtures/files/test_image.jpg") }
+    let(:photo) { create(:photo, user: user, image: fixture_file_upload(file, "image/jpeg")) }
+    let(:path) { original_api_v1_photo_path(photo) }
+
+    it "returns a short-lived link to the original bytes" do
+      get path, headers: headers
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["Cache-Control"]).to include("no-store")
+      expect(response.parsed_body).to include("content_type" => "image/jpeg", "byte_size" => file.size)
+      url = response.parsed_body.fetch("url")
+      get url
+      expect(response).to be_redirect
+      follow_redirect!
+      expect(response.body.b).to eq(file.binread)
+      travel 6.minutes do
+        get url
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
+    it "requires a session" do
+      get path
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "does not grant access through a shared day" do
+      shared = create(:day, user: other_user, shared_at: Time.current)
+      foreign = create(:photo, user: other_user, day: shared, image: fixture_file_upload(file, "image/jpeg"))
+      get original_api_v1_photo_path(foreign), headers: headers
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "does not return a URL for a pending upload" do
+      get original_api_v1_photo_path(create(:photo, user: user)), headers: headers
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe "POST /api/v1/photos" do
     let(:valid_photo_file) { fixture_file_upload(Rails.root.join('spec', 'fixtures', 'files', 'test_image.jpg'), 'image/jpeg') }
     let(:valid_params) { { file: valid_photo_file } }

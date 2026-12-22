@@ -1,5 +1,17 @@
 class Api::V1::PhotosController < ApplicationController
-  before_action :set_photo, only: [:destroy]
+  before_action :set_photo, only: [ :original, :destroy ]
+
+  def original
+    return head :not_found unless @photo.image.attached?
+
+    blob = @photo.image.blob
+    response.headers["Cache-Control"] = "no-store"
+    render json: {
+      url: rails_blob_url(blob, disposition: :attachment, expires_in: 5.minutes),
+      content_type: blob.content_type,
+      byte_size: blob.byte_size
+    }
+  end
 
   def create
     upload_id = params[:upload_id].presence

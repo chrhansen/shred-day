@@ -4,6 +4,10 @@ read_when: Reviewing changes to the iPhone beta
 
 # Mobile changelog
 
+## Unreleased
+
+- Tap the download arrow in the full-screen viewer to save the original photo from your journal to your device, including photos you took in Shred.Day.
+
 ## 1.0.5 — App Store candidate, 2026-12-07
 
 - Open straight to your saved days. Once downloaded, past seasons, notes and photos are available offline, including days you have never opened. The app checks for updates after your journal is on screen.

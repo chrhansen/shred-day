@@ -13,6 +13,12 @@ export function resolvePhotoUri(uri: string) {
   const relative = relativePhotoUri(uri);
   return relative.startsWith("journal/") ? new File(Paths.document, relative).uri : uri;
 }
+export function retainedOriginal(owner: string, photo: Photo) {
+  const uri = photo.full_url && relativePhotoUri(photo.full_url);
+  if (!uri || !uri.startsWith(`journal/${owner}/${prefix}`)) return;
+  const file = new File(resolvePhotoUri(uri));
+  if (file.exists) return file;
+}
 export async function stagePhoto(asset: ImagePickerAsset, owner: string): Promise<Photo> {
   const id = prefix + randomUUID();
   const directory = new Directory(Paths.document, "journal", owner);

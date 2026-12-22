@@ -1,21 +1,44 @@
 import { useRef, useState } from "react";
-import { FlatList, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
 import type { Photo } from "../lib/types";
-import { colors, IconButton, Text } from "./ui";
+import { saveOriginal } from "../services/save-original";
+import { colors, IconButton, Text, ToastViewport, useToast } from "./ui";
+import { useToastModal } from "./ui/toast";
 import { ZoomablePhoto } from "./zoomable-photo";
 
-export function PhotoViewer({ photos, initialIndex, onClose }: { photos: Photo[]; initialIndex: number; onClose: () => void }) {
+export function PhotoViewer({ photos, initialIndex, ownerId, onClose }: {
+  photos: Photo[]; initialIndex: number; ownerId?: string; onClose: () => void;
+}) {
   const insets = useSafeAreaInsets();
+  useToastModal(true);
+  const toast = useToast();
+  const [saving, setSaving] = useState(false);
   const { width, height } = useWindowDimensions();
   const start = Math.max(0, Math.min(photos.length - 1, initialIndex));
   const [index, setIndex] = useState(start);
   const [zoomed, setZoomed] = useState(false);
   const [resetKey, setResetKey] = useState(0);
   const pages = useRef<FlatList<Photo>>(null);
+  const current = photos[index];
+  const download = async () => {
+    if (!ownerId || !current || saving) return;
+    setSaving(true);
+    try {
+      const result = await saveOriginal(ownerId, current);
+      if (result === "saved") toast(Platform.OS === "ios" ? "Original saved to Photos" : "Original saved to gallery");
+      if (result === "denied") Alert.alert("Photo access is off", "Allow Shred.Day to save photos in Settings.", [
+        { text: "Cancel", style: "cancel" }, { text: "Open Settings", onPress: () => void Linking.openSettings() },
+      ]);
+      if (result === "missing") Alert.alert("Original unavailable", "The original is missing from this device and hasn't synced yet.");
+      if (result === "unsupported") Alert.alert("Unsupported photo", "This photo format can't be saved to your library.");
+    } catch {
+      Alert.alert("Couldn't save original", "Check your connection and available storage, then try again.");
+    } finally { setSaving(false); }
+  };
   const pageHeight = Math.max(100, height - insets.top - insets.bottom - 152);
   const jump = (page: number) => {
     setZoomed(false); setResetKey((value) => value + 1); setIndex(page);
@@ -28,7 +51,11 @@ export function PhotoViewer({ photos, initialIndex, onClose }: { photos: Photo[]
         <IconButton name="x" accessibilityLabel="Close photo viewer" onPress={onClose}
           color={colors.canvas} style={{ backgroundColor: "rgba(255,255,255,.14)" }} size={22} />
         <Text variant="chip" accessibilityLiveRegion="polite" style={{ color: colors.canvas }}>{index + 1} of {photos.length}</Text>
-        <View style={{ width: 44 }} />
+        <View style={{ width: 44 }}>
+          {saving ? <ActivityIndicator color={colors.canvas} accessibilityLabel="Saving original photo" />
+            : ownerId && current && <IconButton name="download" accessibilityLabel="Download original photo" onPress={download}
+              color={colors.canvas} style={{ backgroundColor: "rgba(255,255,255,.14)" }} />}
+        </View>
       </View>
       <View style={{ flex: 1, justifyContent: "center" }}>
         <FlatList ref={pages} key={width} data={photos} keyExtractor={(photo) => photo.id}
@@ -48,6 +75,7 @@ export function PhotoViewer({ photos, initialIndex, onClose }: { photos: Photo[]
           <Image source={photo.preview_url || photo.full_url} contentFit="cover" style={{ width: 52, height: 52, borderRadius: 8 }} />
         </Pressable>)}
       </ScrollView>
+      <ToastViewport bottomOffset={98} inModal />
     </GestureHandlerRootView>
   </Modal>;
 }
