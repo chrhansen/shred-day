@@ -8,7 +8,8 @@ import type { Photo } from "../lib/types";
 import { shred } from "./shred";
 
 export async function saveOriginal(owner: string, photo: Photo) {
-  if (Platform.OS === "ios" || (Platform.OS === "android" && Platform.Version < 29)) {
+  // Expo MediaLibrary uses its legacy file writer through Android 10.
+  if (Platform.OS === "ios" || (Platform.OS === "android" && Platform.Version < 30)) {
     if (!(await requestPermissionsAsync(true)).granted) return "denied";
   }
   if (!offline.isActiveOwner(owner)) return "canceled";

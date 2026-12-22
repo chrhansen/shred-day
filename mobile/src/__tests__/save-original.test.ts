@@ -1,4 +1,5 @@
 import { File } from "expo-file-system";
+import { Platform } from "react-native";
 import { Asset, requestPermissionsAsync } from "expo-media-library";
 import { offline } from "../lib/offline";
 import { saveOriginal } from "../services/save-original";
@@ -24,6 +25,15 @@ beforeEach(() => {
   (requestPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
   (shred.originalPhoto as jest.Mock).mockResolvedValue(original);
   jest.mocked(offline.isActiveOwner).mockReturnValue(true);
+});
+afterEach(() => jest.restoreAllMocks());
+
+test.each([[29, 1], [30, 0], [36, 0]])("Android API %i asks only when the legacy writer needs permission", async (version, prompts) => {
+  jest.replaceProperty(Platform, "OS", "android");
+  jest.spyOn(Platform, "Version", "get").mockReturnValue(version);
+  expect(await saveOriginal("usr_1", photo)).toBe("saved");
+  expect(requestPermissionsAsync).toHaveBeenCalledTimes(prompts);
+  if (prompts) expect(requestPermissionsAsync).toHaveBeenCalledWith(true);
 });
 
 test.each(["local_photo_a", "pho_1"])("saves a retained original offline, including after upload (%s)", async id => {
