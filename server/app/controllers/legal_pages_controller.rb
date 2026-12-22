@@ -8,12 +8,13 @@ class LegalPagesController < ActionController::Base
   end
 
   def android_association
-    fingerprint = ENV["ANDROID_APP_SIGNING_SHA256"].to_s.strip.upcase
-    return head :service_unavailable unless fingerprint.match?(/\A(?:[0-9A-F]{2}:){31}[0-9A-F]{2}\z/)
+    fingerprints = ENV["ANDROID_APP_SIGNING_SHA256"].to_s.upcase.split(",", -1).map(&:strip).uniq
+    valid = fingerprints.all? { |fingerprint| fingerprint.match?(/\A(?:[0-9A-F]{2}:){31}[0-9A-F]{2}\z/) }
+    return head :service_unavailable if fingerprints.empty? || !valid
 
     render json: [ {
       relation: [ "delegate_permission/common.handle_all_urls" ],
-      target: { namespace: "android_app", package_name: "day.shred", sha256_cert_fingerprints: [ fingerprint ] }
+      target: { namespace: "android_app", package_name: "day.shred", sha256_cert_fingerprints: fingerprints }
     } ]
   end
 
