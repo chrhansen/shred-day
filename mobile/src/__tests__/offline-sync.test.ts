@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { offline, localStore } from "../lib/offline";
 import { api } from "../lib/api";
 import type { Account, Day, DayInput } from "../lib/types";
@@ -90,6 +90,30 @@ test("saves the server day before preparing photos and resumes a lost upload ack
   expect(await (await localStore()).changes(account.id)).toEqual([]);
   offline.setOnline(false);
   expect(await offline.day(day.id, async () => day)).toMatchObject({ photos: [expect.objectContaining({ full_url: local.full_url })] });
+});
+test("Android retries an original upload with the same ID before syncing the day without the iOS renderer", async () => {
+  const platform = jest.replaceProperty(Platform, "OS", "android");
+  const append = jest.spyOn(FormData.prototype, "append");
+  mockPrepare.mockClear();
+  try {
+    const local = { id: "local_photo_android-retry", full_url: "file:///documents/ski.jpg", preview_url: null, filename: "ski.jpg" };
+    const remote = { ...local, id: "pho_server", full_url: "https://example.test/full.jpg" };
+    await offline.save({ ...body, photo_ids: [local.id] }, undefined, { resort: day.resort, skis: [], tags: [], photos: [local] });
+    fetchMock.mockRejectedValueOnce(new Error("Lost response"));
+    await expect(offline.sync()).rejects.toThrow("Could not reach");
+    fetchMock.mockResolvedValueOnce(response(remote, 201)).mockResolvedValueOnce(response({ day: { ...day, photos: [remote] } }));
+    await offline.sync();
+    expect(fetchMock.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+      "/api/v1/photos", "/api/v1/photos", "/api/v1/mobile/day_changes",
+    ]);
+    expect(append.mock.calls.filter(([name]) => name === "upload_id")).toEqual([
+      ["upload_id", local.id], ["upload_id", local.id],
+    ]);
+    expect(append).toHaveBeenCalledWith("file", expect.objectContaining({ uri: local.full_url }));
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body).day.photo_ids).toEqual([remote.id]);
+    expect(mockPrepare).not.toHaveBeenCalled();
+    expect(await (await localStore()).changes(account.id)).toEqual([]);
+  } finally { append.mockRestore(); platform.restore(); }
 });
 test("a photo that becomes unreadable while locked stays queued until the phone is active", async () => {
   const local = { id: "local_photo_locked", filename: "ski.heic", full_url: "file:///documents/ski.heic", preview_url: null };

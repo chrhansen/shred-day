@@ -35,7 +35,7 @@ export function EditorPhotos({ state, disabled = false }: { state: ReturnType<ty
     {Boolean(state.error) && <View style={[photoStyles.notice, photoStyles.errorNotice]}>
       <Text variant="headline" style={{ color: colors.errorText }}>{access ? `${access === "camera" ? "Camera" : "Photo"} access is off` : "Couldn't add photos"}</Text>
       <Text variant="footnote" style={{ color: colors.errorText }}>{access
-        ? `Allow Shred.Day to use your ${access === "camera" ? "camera" : "photos"} in iOS Settings, then come back to add them.`
+        ? `Allow Shred.Day to use your ${access === "camera" ? "camera" : "photos"} in Settings, then come back to add them.`
         : "Please try again. Your existing photos are still here."}</Text>
       {access ? <Button variant="compact" title="Open Settings" onPress={() => void state.openSettings()} />
         : <Button variant="compact" title="Try Again" onPress={selectSource} />}

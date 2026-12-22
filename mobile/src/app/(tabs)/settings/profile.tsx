@@ -48,8 +48,9 @@ export default function ProfileScreen() {
     if (busy || photoBusy) return;
     setPhotoFailed(false); setPhotoDenied(false);
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) { setPhotoDenied(true); return; }
+      if (Platform.OS === "ios" && !(await ImagePicker.requestMediaLibraryPermissionsAsync()).granted) {
+        setPhotoDenied(true); return;
+      }
       const selection = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.9 });
       if (selection.canceled) return;
       setPhotoBusy(true); await shred.updateAccount(photoForm(selection.assets[0], "user[avatar]")); await auth.refresh(); toast("Photo updated");

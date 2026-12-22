@@ -11,6 +11,7 @@ Rails.application.routes.draw do
 
   get "/privacy", to: "legal_pages#privacy"
   get "/support", to: "legal_pages#support"
+  get "/.well-known/assetlinks.json", to: "legal_pages#android_association"
   get "/.well-known/apple-app-site-association", to: "legal_pages#apple_association"
 
   namespace :api do

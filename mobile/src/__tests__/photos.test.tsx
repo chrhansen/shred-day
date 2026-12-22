@@ -90,7 +90,7 @@ test("denied camera permission explains the next step without opening the camera
   await act(async () => {
     await result.current.pick(true);
   });
-  expect((result.current.error as Error).message).toContain("iPhone Settings");
+  expect((result.current.error as Error).message).toContain("Enable it in Settings");
   expect(ImagePicker.launchCameraAsync).not.toHaveBeenCalled();
 });
 test("a second library tap cannot open another picker while selection is pending", async () => {

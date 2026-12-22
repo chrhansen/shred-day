@@ -1,9 +1,10 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
-import { Platform, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
+import Constants from "expo-constants";
 import MapView, { Marker } from "react-native-maps";
 import { LinearGradient } from "expo-linear-gradient";
 import { mappedResorts, type StatsResort } from "../../lib/season-charts";
-import { Button, Text, colors } from "../ui";
+import { Button, Chip, Text, colors } from "../ui";
 import { radius, shadow } from "../../theme";
 import { MapFallback } from "./map-fallback";
 
@@ -14,6 +15,17 @@ class MapBoundary extends Component<{ children: ReactNode; fallback: ReactNode }
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 export function ResortMap({ resorts, selected, onSelect }: ResortMapProps) {
+  if (Platform.OS === "android" && !Constants.expoConfig?.extra?.androidMapsConfigured) {
+    if (!resorts.length) return <MapFallback missing />;
+    return <ScrollView horizontal contentContainerStyle={{ gap: 8 }} showsHorizontalScrollIndicator={false}>
+      {resorts.map((resort, index) => <Chip key={`${resort.name}-${index}`} role="radio" title={resort.name}
+        selected={index === selected} onPress={() => onSelect(index)} />)}
+    </ScrollView>;
+  }
+  return <NativeResortMap resorts={resorts} selected={selected} onSelect={onSelect} />;
+}
+
+function NativeResortMap({ resorts, selected, onSelect }: ResortMapProps) {
   const map = useRef<MapView>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
