@@ -118,7 +118,8 @@ export function DayDetail({ id, shared = false, openSharing = false }: { id: str
       <IconButton name="more" accessibilityLabel="Day actions" disabled={deleting} onPress={actions} style={styles.floating} size={24} />
     </View>}
     {!shared && !day.sync_state && <DayShareSheet day={day} visible={sharingOpen} onClose={() => setSharingOpen(false)} />}
-    {viewerIndex !== null && <PhotoViewer photos={day.photos} initialIndex={viewerIndex} onClose={() => setViewerIndex(null)} />}
+    {viewerIndex !== null && <PhotoViewer photos={day.photos} initialIndex={viewerIndex}
+      ownerId={shared ? undefined : user?.id} onClose={() => setViewerIndex(null)} />}
   </View>;
 }
 const styles = StyleSheet.create({

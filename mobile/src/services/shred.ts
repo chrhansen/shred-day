@@ -66,6 +66,10 @@ export const shred = {
     api.request<Day>(root + "/shared_days/" + id, { method: "DELETE" }),
   uploadPhoto: (body: FormData) =>
     api.request<Photo>(root + "/photos", { method: "POST", body }),
+  originalPhoto: (id: string) =>
+    api.request<{ url: string; content_type: string; byte_size: number }>(
+      root + "/photos/" + encodeURIComponent(id) + "/original",
+    ),
   deletePhoto: (id: string) =>
     api.request<void>(root + "/photos/" + id, { method: "DELETE" }),
   signIn: (email: string, password: string) =>

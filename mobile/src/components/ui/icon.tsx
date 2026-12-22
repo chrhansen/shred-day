@@ -15,6 +15,7 @@ import CircleCheck from "lucide-react-native/icons/circle-check";
 import CircleHelp from "lucide-react-native/icons/circle-question-mark";
 import Clock from "lucide-react-native/icons/clock";
 import Copy from "lucide-react-native/icons/copy";
+import Download from "lucide-react-native/icons/download";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import ExternalLink from "lucide-react-native/icons/external-link";
 import Eye from "lucide-react-native/icons/eye";
@@ -60,7 +61,7 @@ const icons = {
   "chevrons-up-down": ChevronsUpDown, alert: CircleAlert,
   "circle-alert": CircleAlert, "circle-check": CircleCheck,
   "check-circle": CircleCheck, help: CircleHelp, clock: Clock,
-  copy: Copy, more: Ellipsis, ellipsis: Ellipsis,
+  copy: Copy, download: Download, more: Ellipsis, ellipsis: Ellipsis,
   external: ExternalLink, "external-link": ExternalLink,
   eye: Eye, "eye-off": EyeOff, flame: Flame, "image-off": ImageOff,
   image: ImageIcon, images: Images, info: Info, link: Link, "link-off": Unlink,

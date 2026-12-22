@@ -34,6 +34,14 @@ const config: ExpoConfig = {
     "expo-asset",
     "expo-apple-authentication",
     [
+      "expo-media-library",
+      {
+        photosPermission: "Choose photos to remember your ski days.",
+        savePhotosPermission: "Save original ski-day photos to your photo library.",
+        granularPermissions: [],
+      },
+    ],
+    [
       "expo-image-picker",
       {
         photosPermission: "Choose photos to remember your ski days.",
