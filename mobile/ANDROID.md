@@ -28,6 +28,8 @@ npx eas-cli@latest build --platform android --profile production
 
 The [preview APK](https://docs.expo.dev/build-reference/apk/) installs directly. Production produces a signed app bundle (AAB) for Play. Verify the package, version code, signer, target SDK, supported devices, 16 KB page compatibility and merged permissions in Play Console. Never submit the debug-signed output from a local Gradle verification build.
 
+Cold-start an optimized APK on a clean device and confirm the sign-in screen appears. Keep the Room constructor rule in `app.config.ts` while WorkManager loads its database by reflection. A debug build can pass even if R8 removes that constructor and breaks release startup.
+
 ## Play listing
 
 | Field | Suggested copy |

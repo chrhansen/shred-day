@@ -45,6 +45,15 @@ const config: ExpoConfig = {
   },
   plugins: [
     "expo-router",
+    [
+      "expo-build-properties",
+      {
+        android: {
+          // Room instantiates WorkManager's database by reflection at startup.
+          extraProguardRules: "-keep class * extends androidx.room.RoomDatabase { <init>(); }",
+        },
+      },
+    ],
     ["react-native-maps", { androidGoogleMapsApiKey: androidMapsKey }],
     "expo-font",
     "expo-image",
