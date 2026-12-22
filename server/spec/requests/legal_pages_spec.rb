@@ -23,14 +23,29 @@ RSpec.describe 'Public app pages', type: :request do
     } ])
   end
 
-  it "does not publish links for an absent or invalid certificate" do
+  it "publishes each distinct Play signing certificate across Android versions" do
+    certificates = %w[AA BB CC].map { |byte| ([ byte ] * 32).join(":") }
+    configured = (certificates + [ certificates.first.downcase ]).join(", ")
     allow(ENV).to receive(:[]).and_call_original
-    allow(ENV).to receive(:[]).with("ANDROID_APP_SIGNING_SHA256").and_return(nil, "wrong")
-    2.times do
+    allow(ENV).to receive(:[]).with("ANDROID_APP_SIGNING_SHA256").and_return(configured)
+
+    get "/.well-known/assetlinks.json"
+
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.dig(0, "target", "sha256_cert_fingerprints")).to eq(certificates)
+  end
+
+  it "does not publish a partial association if any certificate is missing or invalid" do
+    valid = ([ "AB" ] * 32).join(":")
+    invalid = [ nil, "", "wrong", "#{valid},wrong", "#{valid},", ",#{valid}" ]
+    allow(ENV).to receive(:[]).and_call_original
+    invalid.each do |value|
+      allow(ENV).to receive(:[]).with("ANDROID_APP_SIGNING_SHA256").and_return(value)
       get "/.well-known/assetlinks.json"
       expect(response).to have_http_status(:service_unavailable)
     end
   end
+
   it 'publishes only shared-day paths for the configured Apple team' do
     allow(Rails.application.credentials).to receive(:dig).with(:apple, :team_id).and_return('TESTTEAM')
     get '/.well-known/apple-app-site-association'
