@@ -25,7 +25,10 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
       - run: npm run check
-      - run: npx expo export --platform ios
+      - run: npx expo prebuild --platform android --no-install
+      - name: Check that R8 keeps Room constructors for WorkManager startup
+        run: grep -Fq -- '-keep class * extends androidx.room.RoomDatabase { <init>(); }' android/app/proguard-rules.pro
+      - run: npx expo export --platform ios --platform android
         env:
           EXPO_PUBLIC_API_BASE_URL: https://shred.day
 

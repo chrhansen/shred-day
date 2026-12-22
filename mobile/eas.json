@@ -10,14 +10,25 @@
       "env": { "APP_ENV": "development" }
     },
     "simulator": { "extends": "development", "ios": { "simulator": true } },
-    "preview": { "extends": "base", "distribution": "internal", "environment": "preview" },
+    "preview": {
+      "extends": "base",
+      "distribution": "internal",
+      "environment": "preview",
+      "android": { "buildType": "apk" }
+    },
     "production": {
       "extends": "base",
       "autoIncrement": true,
       "environment": "production",
+      "android": { "buildType": "app-bundle" },
       "ios": { "image": "macos-tahoe-26.6-xcode-27.2" },
       "env": { "APP_ENV": "production" }
     }
   },
-  "submit": { "production": { "ios": { "ascAppId": "6821657907" } } }
+  "submit": {
+    "production": {
+      "ios": { "ascAppId": "6821657907" },
+      "android": { "track": "internal", "releaseStatus": "draft" }
+    }
+  }
 }

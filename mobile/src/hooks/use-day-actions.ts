@@ -13,8 +13,8 @@ export function showDayActions({ share, edit, remove }: { share: () => void; edi
   } else {
     Alert.alert("Day actions", undefined, [
       { text: "Share…", onPress: share }, { text: "Edit Day", onPress: edit },
-      { text: "Delete Day", style: "destructive", onPress: remove }, { text: "Cancel", style: "cancel" },
-    ]);
+      { text: "Delete Day", style: "destructive", onPress: remove },
+    ], { cancelable: true });
   }
 }
 

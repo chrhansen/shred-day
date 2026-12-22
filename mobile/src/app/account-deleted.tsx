@@ -28,8 +28,8 @@ export default function AccountDeletedScreen() {
         <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.fill, justifyContent: "center", alignItems: "center" }}>
           <Icon name="circle-check" size={32} color={colors.textSecondary} /></View>
         <Text variant="titleM" accessibilityRole="header" style={{ textAlign: "center" }}>Your account has been deleted</Text>
-        {ready ? <Text style={{ color: colors.textSecondary, textAlign: "center" }}>{"Your journal and shared pages have been removed, and you've been signed out on this iPhone."}</Text>
-          : <Notice message="Your account was deleted. Couldn't finish clearing this iPhone's cached data. Try again." onRetry={() => { setFailed(false); setAttempt(attempt + 1); }} />}
+        {ready ? <Text style={{ color: colors.textSecondary, textAlign: "center" }}>{"Your journal and shared pages have been removed, and you've been signed out on this device."}</Text>
+          : <Notice message="Your account was deleted. Couldn't finish clearing this device's cached data. Try again." onRetry={() => { setFailed(false); setAttempt(attempt + 1); }} />}
         <Button title="Done" variant="dark" disabled={!ready} style={{ alignSelf: "stretch" }} onPress={() => { acknowledgeDeletion(); router.replace("/auth"); }} />
       </>}
   </Screen>;

@@ -20,7 +20,7 @@ type Transfer = { owner: string; store: OfflineStore; client: ApiClient; active:
 
 function inaccessiblePhoto(message: string) {
   // iOS may protect the file while the device is locked.
-  return AppState.currentState === "active" ? new ApiError(message, 422) : new Error("Retry when the iPhone is unlocked.");
+  return AppState.currentState === "active" ? new ApiError(message, 422) : new Error("Retry when the device is unlocked.");
 }
 async function uploadPrepared(client: ApiClient, local: LocalPhoto): Promise<Photo> {
   const uri = resolvePhotoUri(local.uri);
@@ -54,8 +54,10 @@ export async function serverPhotoIds(change: Change, transfer: Transfer) {
     const local = change.photos.find(photo => photo.id === id);
     if (!local) throw new ApiError("A local photo is missing. Edit the day to remove it.", 422);
     if (Platform.OS === "ios") { missing.push(id); continue; }
+    const source = new File(resolvePhotoUri(local.uri));
+    if (!source.exists) throw inaccessiblePhoto("The photo is missing from this device. Edit the day to remove or replace it.");
     const form = new FormData();
-    form.append("file", new File(resolvePhotoUri(local.uri))); form.append("upload_id", id);
+    form.append("file", source); form.append("upload_id", id);
     const photo = await client.request<Photo>("/api/v1/photos", { method: "POST", body: form });
     await store.guardedPut(owner, "photo:" + id, photo, active);
     ids.set(id, photo.id);

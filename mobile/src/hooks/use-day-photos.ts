@@ -11,7 +11,7 @@ export type EditorPhoto = {
 };
 export class PhotoAccessError extends Error {
   constructor(public source: "camera" | "photos") {
-    super(`${source === "camera" ? "Camera" : "Photo"} access is disabled. Enable it in iPhone Settings to add a photo.`);
+    super(`${source === "camera" ? "Camera" : "Photo"} access is disabled. Enable it in Settings to add a photo.`);
   }
 }
 const existing = (photo: Photo): EditorPhoto => ({ key: photo.id, id: photo.id,

@@ -1,6 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 const bundleId = process.env.EXPO_PUBLIC_BUNDLE_ID || "day.shred";
 const googleIosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
+const androidMapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim();
 const config: ExpoConfig = {
   name: "Shred.Day",
   slug: "shred-day",
@@ -23,9 +24,37 @@ const config: ExpoConfig = {
     },
     associatedDomains: process.env.APPLE_TEAM_ID ? ["applinks:shred.day"] : [],
   },
-  android: { package: bundleId },
+  android: {
+    package: bundleId,
+    allowBackup: false,
+    adaptiveIcon: { foregroundImage: "./assets/icon.png", backgroundColor: "#FFFFFF" },
+    blockedPermissions: [
+      "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.READ_MEDIA_IMAGES",
+      "android.permission.READ_MEDIA_VIDEO",
+      "android.permission.READ_MEDIA_AUDIO",
+      "android.permission.ACCESS_COARSE_LOCATION",
+      "android.permission.ACCESS_FINE_LOCATION",
+      ...(process.env.APP_ENV === "development" ? [] : ["android.permission.SYSTEM_ALERT_WINDOW"]),
+    ],
+    intentFilters: [{
+      action: "VIEW", autoVerify: true,
+      category: ["BROWSABLE", "DEFAULT"],
+      data: { scheme: "https", host: "shred.day", pathPrefix: "/d/" },
+    }],
+  },
   plugins: [
     "expo-router",
+    [
+      "expo-build-properties",
+      {
+        android: {
+          // Room instantiates WorkManager's database by reflection at startup.
+          extraProguardRules: "-keep class * extends androidx.room.RoomDatabase { <init>(); }",
+        },
+      },
+    ],
+    ["react-native-maps", { androidGoogleMapsApiKey: androidMapsKey }],
     "expo-font",
     "expo-image",
     "expo-localization",
@@ -66,6 +95,9 @@ const config: ExpoConfig = {
         ] as NonNullable<ExpoConfig["plugins"]>)
       : []),
   ],
-  extra: { eas: { projectId: "5843dd0e-9c9d-417c-baef-abcea92c179f" } },
+  extra: {
+    androidMapsConfigured: Boolean(androidMapsKey),
+    eas: { projectId: "5843dd0e-9c9d-417c-baef-abcea92c179f" },
+  },
 };
 export default config;

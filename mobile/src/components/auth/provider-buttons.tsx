@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, View } from "react-native";
 import * as Apple from "expo-apple-authentication";
 import Svg, { Path } from "react-native-svg";
 import { Text, colors } from "../ui";
@@ -10,7 +10,9 @@ export function ProviderButtons({ onPress, busy, compact = false, providers }: {
   onPress: (provider: Provider) => void; busy?: Provider | "email" | null; compact?: boolean; providers?: readonly Provider[];
 }) {
   const [apple, setApple] = useState(false);
-  useEffect(() => { void Apple.isAvailableAsync().then(setApple).catch(() => setApple(false)); }, []);
+  useEffect(() => {
+    if (Platform.OS === "ios") void Apple.isAvailableAsync().then(setApple).catch(() => setApple(false));
+  }, []);
   return <View style={{ gap: 12, flexDirection: compact ? "row" : "column" }}>
     {apple && (!providers || providers.includes("apple")) && <View style={{ flex: compact ? 1 : undefined, opacity: busy ? 0.7 : 1 }}
       pointerEvents={busy ? "none" : "auto"} accessibilityState={{ busy: busy === "apple", disabled: Boolean(busy) }}>

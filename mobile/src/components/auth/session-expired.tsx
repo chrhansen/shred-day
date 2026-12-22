@@ -14,7 +14,7 @@ export function SessionExpired() {
     <View style={{ flex: 1, minHeight: 240, justifyContent: "center", gap: 16 }}>
       <Text variant="titleL" accessibilityRole="header">{auth.emailConfirmationRequired ? "Confirm your email" : "Your session expired"}</Text>
       <Text style={{ color: colors.textSecondary }}>{auth.emailConfirmationRequired
-        ? "Password sign-in now requires a confirmed email. Confirm your address and set your password to return to your journal. You can also continue with Google or Apple."
+        ? "Password sign-in now requires a confirmed email. Confirm your address and set your password to return to your journal."
         : "Sign in again to keep logging days. Your journal is safe on Shred.Day."}</Text>
       {identity && <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14 }}>
         <Avatar identity={identity} size={44} />
