@@ -4,10 +4,14 @@ RSpec.describe 'Public app pages', type: :request do
     get '/privacy'
     expect(response).to have_http_status(:ok)
     expect(response.body).to include('Retention and deletion')
+    expect(response.body).to include('href="mailto:hello@shred.day"')
+    expect(response.body).not_to include('@gmail.com')
     get '/support'
     expect(response).to have_http_status(:ok)
     expect(response.body).to include('Help with your season')
     expect(response.body).to include('id="delete-account"', "request account deletion by email")
+    expect(response.body).to include('href="mailto:hello@shred.day"', 'mailto:hello@shred.day?subject=Delete')
+    expect(response.body).not_to include('@gmail.com')
   end
 
   it "associates the Android package with the configured Play signing certificate" do
